@@ -1,27 +1,90 @@
-A curated collection of books, PDFs, and resources on Data Engineering.
+# Labuk Library
 
-This repository is intended to serve as a reference library for anyone looking to learn, practice, or master different aspects of Data Engineering.
+Turn the talks you watch and the code you read into study pages, explained by the technical books you already own.
 
+Labuk Library is a web app that runs on your own computer. You bring a folder of PDFs. It finds the pages that explain
+what you are watching or reading, and opens them beside it.
 
+> The books, papers and notes I use with it are private and are not in this repository.
 
+## What it does
 
+**Learn from a video.** Paste a YouTube link. The app reads the captions, splits the talk into topics and finds the best
+pages in your books for each one. You get a study page with explanations, page citations and a quiz. While the video
+plays, the explanation, book page and transcript follow along.
 
+**Learn from code.** Paste a public GitHub link. The app works out which engineering ideas the project depends on and shows:
+- the pages you already own that explain them
+- papers and books worth adding, each confirmed in a public catalogue, with one-click download when a free copy is offered openly
+- a code review where every finding points to a real line, with book pages that explain the idea when your library has them
 
+**Search by meaning.** Ask "how to avoid processing the same message twice" and find pages about idempotence, even when
+they use different words.
 
+**Read and remember.** A scrolling PDF reader with chapters, bookmarks, notes and night pages, plus quiz questions that
+come back at growing intervals.
 
+## How it works
 
+```mermaid
+flowchart LR
+  V[YouTube captions] --> T[Topics]
+  G[GitHub code and commits] --> T
+  P[Your PDFs] --> I[Word index and meaning index]
+  T --> S[Search]
+  I --> S
+  S --> C[Claude writes or reviews]
+  C --> K[Checks on citations and quotes]
+  K --> U[Study page or code review]
+```
 
+| Part | Built with |
+|---|---|
+| Web app | React, Vite, PDF.js |
+| Server | Python, FastAPI |
+| Word search | SQLite FTS5 with BM25 ranking |
+| Meaning search | Two small models running locally on the CPU with ONNX Runtime |
+| Writing and reviews | Claude, through the Claude Code command line |
+| Learning history | A Delta table written and read by [labukDB](https://github.com/codelabuk/labukDB) over Arrow Flight |
 
+### Design choices
 
+- **Search in three steps.** Word search and meaning search each suggest pages, their rankings are merged, and a second
+  model reads the best 24 against the question. On 30 everyday-language questions, on-topic results in the top 10 rose from
+  122 to 151 out of 300, compared with word search alone.
+- **No vector database.** About 57,000 passages fit in memory, where comparing against all of them takes milliseconds.
+- **The model's output is checked.** Citations can only point to pages that were supplied. A review finding is dropped if the
+  line it quotes is not in the file. A suggested title is dropped if no catalogue knows it.
+- **Outside text is treated as data.** Claude gets no tools when it reads transcripts or repositories, and repository code is
+  never installed or run.
 
+## Running it
 
+It is set up for Windows. You need Python 3.13 with [uv](https://docs.astral.sh/uv/), Node.js and Git. Claude Code is needed for written
+pages and everything under Repos. Java 17 and Maven are needed only for the History page.
 
+1. Put your PDFs in `resources/<shelf name>/`.
+2. Follow the setup steps in [app/README.md](app/README.md).
+3. Double-click `app/start.cmd` and open http://127.0.0.1:8321.
 
+Reading, notes, quizzes and quick drafts work without Claude.
 
+## What leaves your computer
 
+| When | What is sent | To |
+|---|---|---|
+| Building a page, playing a video or showing its thumbnail | The video address | YouTube |
+| A page written by Claude | The transcript and matching book pages | Claude |
+| Analysing or reviewing a repository | Parts of the code, commit messages, matching book pages and, when analysing, the titles of your books | Claude |
+| Checking suggestions | Suggested titles and authors | OpenAlex, Open Library |
 
+Books, notes and history are otherwise kept on your computer. `resources/`, `notes/` and `data/` are ignored by git.
 
+## Limits
 
+- Videos need English captions, and repositories must be public.
+- Scanned PDFs without a text layer cannot be searched.
+- Answers are only as good as your shelves. If your books do not cover a topic, the app says so.
+- Code reviews cover up to eight important files. Treat the findings as leads to check.
 
-
-
+Built with the help of [Claude Code](https://claude.com/claude-code).
