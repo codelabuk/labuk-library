@@ -1,0 +1,14 @@
+# Labuk Library: rebuilt on each machine
+data/
+app/backend/.venv/
+app/frontend/node_modules/
+app/frontend/dist/
+app/frontend/public/pdfjs/
+app/labukdb/target/
+__pycache__/
+
+# Private, never uploaded: books, papers, study pages and notes
+resources/
+notes/
+*.pdf
+.DS_Store

@@ -1,0 +1,42 @@
+# Labuk Library
+
+Paste a YouTube link and get a study page that explains the talk using the books in `resources/`, with clickable page
+citations, quizzes and notes. Everything runs on this computer at http://127.0.0.1:8321.
+
+**Start:** double-click `start.cmd`. Close its window to stop.
+**Added, moved or renamed PDFs?** Open Books and click "Add them". Running `index-books.cmd` does the same.
+
+## Where things live
+- `resources/<shelf>/*.pdf` are the books and papers. Each folder is a shelf. Study pages link to these paths, so if you
+  move a book that a study cites, update the path in that study's Markdown file too.
+- `resources/titles.json` (optional) gives books with awkward file names a better title.
+- `resources/`, `notes/` and `data/` are private: git ignores them, so back them up yourself.
+- `notes/studies/*.md` are the study pages and `notes/mine/*.md` are your own notes. Plain Markdown; edit them freely.
+- Reader keys: arrows turn pages, B bookmarks, F hides the menus. Video keys: arrows skip 10 seconds, K plays or pauses.
+- Repos: paste a public GitHub link. The code is read as text and never run. Parts of it, and matching book pages, go to Claude on
+  your plan. Suggested titles are checked in OpenAlex or Open Library, and only openly free PDFs can be added (to `resources/Papers` or
+  `resources/Free Books`). Results are kept in `data/library.db` and a copy of the code in `data/repos/`.
+- `notes/archive/*.md` are the study pages you archived. Restore them from Videos, Archived.
+  Deleted pages leave a copy in `data/deleted-studies/`, and rebuilt ones in `data/replaced-studies/`.
+- `data/` holds the search index, covers and learning history. The index can be rebuilt; the quiz schedule, bookmarks and history cannot.
+- Chapters come from each PDF's own outline. If it has none, `chapters.py` works one out from the contents page or headings.
+- Bookmarks are in `data/library.db`, stored by file content, so moving or renaming a book keeps them.
+- Search blends exact words (SQLite) with meaning (`semantic.py`). Two 23 MB models run on this computer (one finds
+  candidates, one reads the best 24 against your question) and are downloaded once to `data/models/`. Put a phrase in "quotes" to search for those exact words only.
+- `app/backend/library/search.py` has the `CONCEPTS` list. Add a line to add a concept page.
+
+## Setting up on another machine
+1. `cd app/backend`, `uv venv --python 3.13 .venv`, `uv pip install --python .venv/Scripts/python.exe -r requirements.txt`
+2. `cd app/frontend`, `npm install`, `npm run build`
+3. Run `index-books.cmd` (two minutes for text, then about half an hour for meaning; you can use the app meanwhile), then `start.cmd`
+4. For the History page (needs Java 17 and Maven):
+   - In your labukDB checkout: `mvn install -DskipTests -pl labukdb-flight -am` puts labukDB in your local Maven cache
+   - In `app/labukdb`: `mvn package` collects it and its dependencies (about 100 MB) into `target/`
+
+   After changing labukDB, stop the app, run both again, then start it. The version used is `labukdb.version` in
+   `app/labukdb/pom.xml`.
+
+"Written by Claude" uses the Claude Code command line and your Claude plan. It sends the transcript and the matched
+pages (about five per topic) to Claude. Quick drafts stay entirely local, apart from fetching the captions.
+
+Keep any repository containing these PDFs private.

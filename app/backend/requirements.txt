@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+pypdfium2
+pillow
+yt-dlp
+pyarrow
+numpy
+onnxruntime
+tokenizers
