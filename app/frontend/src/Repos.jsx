@@ -3,6 +3,7 @@ import { api, go, html, Pick, plural, Snippet, Status, useApi } from './lib'
 import { Commits, Finds, gh, Map_, Past, Refs, Report } from './Commits'
 import PdfPage from './Pdf'
 import { useJob } from './Study'
+import { QuizMe } from './Review'
 
 export function Repos() {
   const { data, error, reload } = useApi('/repos')
@@ -68,6 +69,7 @@ export function Repo({ id, first, item }) {
       </header>
       {d.sha && <>
         {!item && !['map', 'past'].includes(tab) && <div className="prose" dangerouslySetInnerHTML={html(`${d.about}\n\n**What the commits show.** ${d.history}`)} />}
+        {!item && tab === 'topics' && <QuizMe kind="repo" of={d.id} what="project" />}
         <Pick label="Section" value={tab} set={show} options={[['topics', 'In your library'], ['new', `New to read (${all.length})`], ['review', 'Project review'], ['commits', 'Commits'], ['past', 'History'], ['map', 'Map']]} />
 
         {tab === 'topics' && d.topics.map(t => <section key={t.name}><h2>{t.name}</h2><div dangerouslySetInnerHTML={html(t.why)} />

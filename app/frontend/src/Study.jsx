@@ -112,7 +112,7 @@ export default function Study({ slug, at }) {
   const ticker = (i) => <button className={read.includes(i) ? 'tick done' : 'tick'} onClick={() => tick(i)} disabled={read.includes(i)}>{read.includes(i) ? '✓ Understood' : 'Mark as understood'}</button>
   const quiz = s.quiz.length > 0 && <section className="cta"><h2>Check what stuck</h2>
     <p>{plural(s.quiz.length, 'question')} on this page. Missed ones come back sooner.</p>
-    <button className="main" onClick={() => go(`/review/${slug}`)}>Start the quiz</button></section>
+    <button className="main" onClick={() => go(`/review/video/${slug}`)}>Start the quiz</button></section>
   const looking = find.busy ? find.job.step : more.data?.looking, found = more.data?.items
   const reads = <div className="further">{found?.length > 0 && <ArticleList items={found} />}
     {looking ? <p role="status" className="building">{looking}…</p> : <>{found && !found.length && <p>No article was found that really teaches these topics.</p>}

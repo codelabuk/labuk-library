@@ -36,6 +36,7 @@ def save(rid, key, data):
 def remove(rid, key):
     with connect() as con:
         con.execute("delete from reports where repo=? collate nocase and id=?", (rid, key))
+        con.execute("delete from quiz where kind='repo' and ref=? collate nocase", (f"{rid}#{key}",))
 
 
 def all_of(rid):

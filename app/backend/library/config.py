@@ -11,9 +11,9 @@ MY_NOTES = NOTES / "mine"
 COVERS = DATA / "covers"
 DB = DATA / "library.db"
 UI = ROOT / "app" / "frontend" / "dist"
-LAKE = DATA / "lake" / "learning_events"
+LAKE = DATA / "lake"  # one Delta table per folder
 VAULT = Path(os.environ.get("LABUK_VAULT", "D:/repo/engineering-vault/vault-data.js"))
-LABUKDB = ROOT / "app" / "labukdb" / "target"  # built by Maven from app/labukdb/pom.xml
+LABUKDB = Path(os.environ.get("LABUK_DB", ROOT / "app" / "labukdb" / "target"))  # built by Maven from app/labukdb/pom.xml
 
 for folder in (RESOURCES, DATA, STUDIES, MY_NOTES, COVERS):
     folder.mkdir(parents=True, exist_ok=True)

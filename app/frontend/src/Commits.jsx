@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { api, go, html, Pick, plural, Status, useApi } from './lib'
 import { useJob } from './Study'
+import { QuizMe } from './Review'
 
 export const gh = (repo, sha, file, line) => `https://github.com/${repo}/blob/${sha}/${file.split('/').map(encodeURIComponent).join('/')}${line ? '#L' + line : ''}`
 const Out = ({ href, children, ...rest }) => <a href={href} target="_blank" rel="noreferrer" {...rest}>{children}</a>
@@ -110,6 +111,7 @@ export function Report({ id, item, open, busy, work }) {
     <div className="prose" dangerouslySetInnerHTML={html(r.tests.covered + (r.tests.missing.length ? '\n\n**Still worth testing**\n\n' + r.tests.missing.map(t => '- ' + t).join('\n') : ''))} />
     {r.questions.length > 0 && <><h2>Can you explain it?</h2><p>Answer out loud first, then open the hint.</p>
       {r.questions.map(q => <details className="unfold" key={q.q}><summary>{q.q}</summary><div className="prose" dangerouslySetInnerHTML={html(q.hint)} /></details>)}</>}
+    <QuizMe kind="repo" of={`${id}#${item}`} what="change" />
     <p className="meta small">The code was read, not run, so check each point before acting on it.
       {r.cut.length > 0 && ` Only part of ${r.cut.join(', ')} was read.`}{r.unread.length > 0 && ` Not read: ${r.unread.join(', ')}.`}
       {r.lost > 0 && ` ${plural(r.lost, 'point')} did not match a real line of the change and ${r.lost === 1 ? 'was' : 'were'} left out.`}

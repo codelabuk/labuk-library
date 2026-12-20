@@ -421,10 +421,39 @@ h1 .dot { width: 18px; height: 18px; margin-right: 14px; vertical-align: 4px }
 .kinds { display: flex; flex-wrap: wrap; gap: 20px 56px; margin: 24px 0 }
 .kinds dt { color: var(--soft) }
 .kinds dd { margin: 0; font: 600 42px/1.15 var(--serif) }
-.days { display: flex; gap: 4px; height: 130px; border-bottom: 1px solid var(--rule) }
-.days div { flex: 1; display: flex; align-items: end }
-.days i { width: 100%; background: var(--hot); border-radius: 4px 4px 0 0 }
+.kinds em { font: 400 18px 'Archivo Variable', sans-serif; color: var(--soft) }
+.weeks { margin: 28px 0 0 }
+.weeks figcaption { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; margin-bottom: 14px }
+.weeks figcaption p { margin: 0 }
+.days { display: flex; gap: 8px; height: 170px; border-bottom: 1px solid var(--rule) }
+.days button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: end; border: 0; border-radius: 6px 6px 0 0; padding: 0; height: 100%; font-variant-numeric: tabular-nums }
+.days button:hover:not(:disabled), .days .on { background: color-mix(in srgb, var(--ink) 5%, transparent) }
+.days i { width: 100%; max-width: 44px; background: var(--hot); border-radius: 4px 4px 0 0 }
 .ends { display: flex; justify-content: space-between; color: var(--soft); margin: 6px 0 }
+.todo { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px }
+.todo a { display: grid; gap: 2px; padding: 14px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; text-decoration: none; box-shadow: var(--lift) }
+.todo a:hover { border-color: var(--rule) }
+.todo b { font: 600 18px/1.3 var(--serif) }
+.todo span, .scores span { color: var(--soft); font-size: 14.5px }
+.scores { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 16px 32px }
+.scores a { display: grid; gap: 5px; text-decoration: none }
+.cover-list details { border-bottom: 1px solid var(--line) }
+.cover-list summary { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) 70px 84px 96px; gap: 4px 20px; align-items: center; padding: 10px 0; cursor: pointer; list-style: none }
+.cover-list summary::-webkit-details-marker { display: none }
+.cover-list summary:hover b { text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px }
+.cover-list span { color: var(--soft); font-size: 14px; font-variant-numeric: tabular-nums }
+.cover-list .left { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 16px }
+.cover-list .left a { min-height: 32px; padding: 4px 12px; font-size: 13.5px }
+.issues { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px }
+.issues p { margin: 4px 0 }
+.issues small { display: block; color: var(--soft); font-size: 14px; overflow-wrap: anywhere }
+.issues small button { min-height: 28px; padding: 2px 10px; font-size: 13px }
+.issues em { font-style: normal }
+.unfold .issues code { margin-top: 4px; white-space: pre-wrap }
+.is-right { color: var(--hot) }
+.is-wrong, .is-partly { color: var(--red) }
+.logs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 8px 32px }
+.logs h3 small { font: 14px 'Archivo Variable', sans-serif; color: var(--soft) }
 .log { list-style: none; padding: 0; margin: 0; font: 14px/1.5 var(--code) }
 .log li { padding: 5px 0; border-bottom: 1px solid var(--line) }
 .log i { font-style: normal }
@@ -447,6 +476,31 @@ h1 .dot { width: 18px; height: 18px; margin-right: 14px; vertical-align: 4px }
 .part em { color: var(--red); font-style: normal; font-size: 13px }
 .lab .log { max-height: 230px; overflow: auto; font-size: 13px }
 .lab figcaption { padding: 12px 14px; border-top: 1px solid var(--line) }
+
+.pair { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.quiz-me { margin-top: 18px }
+.quiz-me > div:first-child { flex: 1 1 240px }
+.quiz-me p { font-size: 14.5px; margin-top: 2px }
+.review-top { margin-bottom: 22px }
+.review-top .chips { margin: 0 0 12px }
+.review-top .chips small { opacity: .75 }
+.check { display: flex; gap: 8px; align-items: center; font-size: 15px }
+.check input { width: 18px; min-height: 18px; accent-color: var(--fill) }
+.how { display: flex; margin-bottom: 28px }
+.write textarea { min-height: 150px; line-height: 1.55; margin-bottom: 10px; background: var(--panel); resize: vertical }
+.write .sql { font: 14px/1.5 var(--code); min-height: 90px }
+.verdict blockquote { margin: 14px 0; padding: 12px 16px; background: var(--tint); border-radius: var(--r); font: 15.5px/1.6 var(--serif); overflow-wrap: anywhere }
+.verdict footer { font: 14px 'Archivo Variable', sans-serif; margin-top: 6px }
+.verdict li { margin-bottom: 6px }
+.filters select { width: auto }
+.add + .filters { margin-top: 28px }
+.articles p { margin: 3px 0; font-size: 15px; max-width: 75ch }
+.articles li { align-items: flex-start }
+.articles li .pair { display: flex; flex: none; justify-content: flex-end }
+.articles li .quiz-me .pair { justify-content: flex-start }
+.articles .seen b { font-weight: 400 }
+.articles [aria-pressed=true] { background: var(--tint) }
+.related h3 { margin: 22px 0 6px }
 
 /* Soft corners for every box */
 .adding, .building, .have, .draft, .weak, .go-bar, .lab, .finding > pre, .prose pre, .pdf-wait { border-radius: var(--r) }
@@ -485,6 +539,12 @@ h1 .dot { width: 18px; height: 18px; margin-right: 14px; vertical-align: 4px }
   .reader .tabs { position: static; margin-inline: -16px; padding-inline: 16px }
 }
 @media (max-width: 640px) {
+  .cover-list summary { grid-template-columns: minmax(0, 1fr) auto }
+  .cover-list summary .meter { grid-column: 1 / -1; grid-row: 2 }
+  .cover-list summary span:nth-of-type(n+2) { display: none }
+  .videos.articles li > div { flex: 1 1 100%; justify-content: flex-start }
+  .days { gap: 3px }
+  .filters select { width: 100% }
   .watch, .lab-grid { grid-template-columns: minmax(0, 1fr) }
   .add > div, .videos li, .finds li, .head-row { flex-wrap: wrap }
   .sides { grid-template-columns: 1fr; gap: 12px }

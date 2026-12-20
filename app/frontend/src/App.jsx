@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, Bar, clock, Cover, Dot, go, hue, Manage, Note, num, Pick, plural, shelfName, Snippet, Status, useApi, useKept } from './lib'
 import { PdfBook } from './Pdf'
 import { Bookmarks, Contents, currentChapter, trail } from './Contents'
 import Study, { useBuild } from './Study'
 import { Repo, Repos } from './Repos'
+import { Articles, Related } from './Articles'
+import { Review } from './Review'
+import { Progress } from './Progress'
 
-const NAV = [['', 'Studies'], ['books', 'Books'], ['videos', 'Videos'], ['repos', 'Repos'], ['concepts', 'Concepts'], ['review', 'Review'], ['history', 'History']]
+const NAV = [['', 'Studies'], ['books', 'Books'], ['videos', 'Videos'], ['articles', 'Articles'], ['repos', 'Repos'], ['concepts', 'Concepts'], ['review', 'Review'], ['progress', 'Progress']]
 
 const route = () => location.hash.replace(/^#\/?/, '').split('/').map(p => { try { return decodeURIComponent(p) } catch { return p } })
 const ytLink = (id, start) => `https://www.youtube.com/watch?v=${id}&t=${start}s`
@@ -33,7 +36,7 @@ export default function App() {
   }, [])
   // Pages with their own side panel use the full width and keep the menu on top.
   const full = view === 'study' || view === 'book' || (view === 'repos' && a && b)
-  const on = { study: '', book: 'books', concept: 'concepts' }[view] ?? view
+  const on = { study: '', book: 'books', concept: 'concepts', history: 'progress' }[view] ?? view
   const screen = () => {
     switch (view) {
       case '': return <Home />
@@ -44,8 +47,9 @@ export default function App() {
       case 'repos': return a && b ? <Repo key={a + b} id={`${a}/${b}`} first={c} item={d} /> : <Repos />
       case 'concepts': return <Concepts />
       case 'concept': return <Concept key={a} slug={a} />
-      case 'review': return <Review key={a || 'due'} study={a} />
-      case 'history': return <History />
+      case 'articles': return <Articles />
+      case 'review': return b ? <Review key={a + b} kind={a} of={b} /> : <Review key="due" />
+      case 'progress': case 'history': return <Progress />
       case 'search': return <Search key={a} q={a || ''} />
       default: return <main className="page"><h1>Nothing here</h1><p><a href="#/">Back to your studies</a></p></main>
     }
@@ -132,7 +136,7 @@ function Home() {
 function Side({ view, on, shelf }) {
   const { data: d, reload } = useApi('/home')
   useEffect(() => { reload() }, [view])
-  const count = d ? { '': d.studies.length, books: d.books, videos: d.videos, review: d.due } : {}
+  const count = d ? { '': d.studies.length, books: d.books, videos: d.videos, articles: d.articles, review: d.due } : {}
   return <aside className="menu">
     <nav aria-label="Pages">{NAV.map(([k, label]) => <a key={k} href={`#/${k}`} aria-current={on === k && !shelf ? 'page' : undefined}>{label}
       {count[k] > 0 && <span className={k === 'review' ? 'due' : ''}>{num(count[k])}</span>}</a>)}</nav>
@@ -234,6 +238,11 @@ function Reader({ id, at, page: asked, terms }) {
     const t = setTimeout(() => api(`/books/${id}/page`, 'PUT', { page }).catch(() => {}), 900)
     return () => clearTimeout(t)
   }, [to, id, page])
+  useEffect(() => { // a page that stays in view this long was read, not passed
+    if (!to) return
+    const t = setTimeout(() => { if (!document.hidden) api(`/books/${id}/read`, 'POST', { page }).catch(() => {}) }, 8000)
+    return () => clearTimeout(t)
+  }, [to, id, page])
   useEffect(() => {
     const key = (e) => {
       if (!b || e.altKey || e.ctrlKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return
@@ -258,10 +267,11 @@ function Reader({ id, at, page: asked, terms }) {
       {hits && <div className="hits">{hits.map(h => <button key={h.page} className={h.page === page ? 'on' : ''} onClick={() => jump(h.page)}>
         <b>p. {h.page}</b> {h.by === 'meaning' && <em className="near">Similar meaning</em>} <Snippet text={h.snippet} /></button>)}{!hits.length && <Status>Nothing found in this book.</Status>}</div>}
       {!hits && <>
-      <div className="tabs" role="tablist">{[['chapters', 'Chapters'], ['marks', `Bookmarks (${b.bookmarks.length})`], ['notes', 'Notes']].map(([k, label]) =>
+      <div className="tabs" role="tablist">{[['chapters', 'Chapters'], ['related', 'Related'], ['marks', `Bookmarks${b.bookmarks.length ? ` (${b.bookmarks.length})` : ''}`], ['notes', 'Notes']].map(([k, label]) =>
         <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}</div>
       {problem && <p className="bad" role="alert">{problem}</p>}
       {tab === 'chapters' && <Contents list={b.chapters} source={b.toc} current={chapter} open={jump} />}
+      {tab === 'related' && <Related book={id} page={page} part={chapter} />}
       {tab === 'marks' && <Bookmarks list={b.bookmarks} page={page} open={jump} save={save} drop={drop} />}
       {tab === 'notes' && <>{b.cited_in.map(s => <p key={s.slug} className="cited">Cited in <a href={`#/study/${s.slug}`}>{s.title}</a>, pages{' '}
         {s.pages.map((p, i) => <span key={p}>{i > 0 && ', '}<a href={`#/book/${id}/${p}`}>{p}</a></span>)}</p>)}
@@ -402,69 +412,6 @@ function Concept({ slug }) {
         {c.videos.length > 0 && <><h2>In video transcripts</h2>{c.videos.map(v => <VideoLine key={v.video_id + v.start} v={v} />)}</>}
         <Note kind="concept" slug={slug} initial={c.note} placeholder={`${c.name} in your own words`} />
       </div>
-    </div>
-  </main>
-}
-
-function Review({ study }) {
-  const { data, error } = useApi(`/review${study ? `?study=${encodeURIComponent(study)}` : ''}`)
-  const [i, setI] = useState(0), [pick, setPick] = useState(null), [result, setResult] = useState(null)
-  const [score, setScore] = useState(0), [fail, setFail] = useState('')
-  if (!data) return <main className="page"><Status error={error} /></main>
-  const card = data.cards[i], total = data.cards.length
-  const choose = (n) => {
-    setPick(n); setFail('')
-    api(`/review/${card.id}`, 'POST', { choice: n }).then(
-      r => { setResult(r); if (r.right) setScore(s => s + 1) }, e => { setPick(null); setFail(e.message) })
-  }
-  if (!card) return <main className="quiz"><h1>{total ? `${score} of ${total} right` : 'Nothing to review today'}</h1>
-    <p>{total ? 'Missed questions come back in ten minutes. The rest come back after a longer gap each time.'
-      : data.total ? `Your next card is due ${new Date(data.next * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}.`
-        : 'Questions appear here once a study page has a quiz.'}</p>
-    <p><a className="button" href={study ? `#/study/${study}` : '#/'}>{study ? 'Back to the page' : 'Back to your studies'}</a></p></main>
-  return <main className="quiz">
-    <p className="meta">Question {i + 1} of {total}, from <a href={`#/study/${card.study}`}>{card.title}</a></p>
-    <h1>{card.q}</h1>
-    <div className="options">{card.options.map((o, n) => <button key={n} disabled={pick !== null} onClick={() => choose(n)}
-      className={result ? (n === result.answer ? 'right' : n === pick ? 'wrong' : '') : ''}>{o}</button>)}</div>
-    {fail && <p className="bad">{fail}</p>}
-    {result && <div className="verdict" role="status"><p><b>{result.right ? 'Right.' : 'Not quite.'}</b> {result.why}</p>
-      <p className="meta">{result.right ? `Back in ${plural(result.days, 'day')}.` : 'Back in ten minutes.'}</p>
-      <button className="main" autoFocus onClick={() => { setI(i + 1); setPick(null); setResult(null) }}>{i + 1 < total ? 'Next question' : 'See the result'}</button></div>}
-  </main>
-}
-
-const KINDS = { section_read: 'Topics understood', quiz_answer: 'Quiz answers', book_read: 'Books opened', study_built: 'Study pages built' }
-const dayKey = (d) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-')
-
-function History() {
-  const { data: h, error } = useApi('/history')
-  const days = useMemo(() => {
-    if (!h) return []
-    const by = Object.fromEntries(h.days.map(d => [d.day, d.events]))
-    return Array.from({ length: 28 }, (_, i) => {
-      const d = new Date()
-      d.setDate(d.getDate() - 27 + i)
-      return { key: dayKey(d), n: by[dayKey(d)] || 0 }
-    })
-  }, [h])
-  if (!h) return <main className="page"><h1>History</h1><Status error={error}>Starting labukDB and reading your history. The first time takes a few seconds…</Status></main>
-  const max = Math.max(...days.map(d => d.n), 1)
-  return <main className="page"><h1>History</h1>
-    <p className="meta">Stored as a Delta table, written and queried by your own labukDB. {h.written ? `${plural(h.written, 'new event')} just written. ` : ''}Read in {h.ms} ms.</p>
-    {!h.kinds.length && <p>Nothing recorded yet. Open a book or answer a quiz question and it will show up here.</p>}
-    <dl className="kinds">{h.kinds.map(k => <div key={k.kind}><dt>{KINDS[k.kind] || k.kind}</dt><dd>{num(k.events)}</dd>
-      {k.kind === 'quiz_answer' && <small>{Math.round(k.average * 100)}% right</small>}</div>)}</dl>
-    <h2>Last 28 days</h2>
-    <div className="days" role="img" aria-label={`Activity per day, most in one day ${max}`}>{days.map(d =>
-      <div key={d.key} title={`${d.key}: ${plural(d.n, 'event')}`}><i style={{ height: `${d.n / max * 100}%` }} /></div>)}</div>
-    <p className="ends"><span>{days[0].key}</span><span>Today</span></p>
-    <div className="results">
-      <div><h2>Recent</h2>{h.recent.map(r => <p className="line" key={r.event_id}><b>{r.title || r.ref}</b>
-        <span>{KINDS[r.kind] || r.kind}{r.kind === 'quiz_answer' && (r.value ? ', right' : ', missed')}, {new Date(Number(r.ts)).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span></p>)}</div>
-      <div><h2>The table's own log</h2><p className="meta">The mechanism the Delta Lake study explains, on your data.</p>
-        <ol className="log">{h.versions.map(v => <li key={v.version}><b>{String(v.version).padStart(5, '0')}.json</b> {v.operation}
-          {v.added > 0 && <i className="ad"> + {plural(v.added, 'file')}</i>}</li>)}</ol><p className="path">{h.table}</p></div>
     </div>
   </main>
 }

@@ -98,6 +98,7 @@ def remove(rid):
         con.execute("delete from repos where id=?", (rid,))
         con.execute("delete from reports where repo=? collate nocase", (rid,))
         con.execute("delete from questions where repo=? collate nocase", (rid,))
+        con.execute("delete from quiz where kind='repo' and (ref=? collate nocase or substr(ref, 1, ?)=? collate nocase)", (rid, len(rid) + 1, rid + "#"))
     zip_of(rid).unlink(missing_ok=True)
     if git_of(rid).exists():
         wipe(git_of(rid))

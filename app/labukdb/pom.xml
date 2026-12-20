@@ -34,6 +34,22 @@
       <artifactId>labukdb-flight</artifactId>
       <version>${labukdb.version}</version>
     </dependency>
+    <!-- The SQL layer. Its cloud storage connectors are left out: the tables here are local. -->
+    <dependency>
+      <groupId>com.labuk</groupId>
+      <artifactId>labukdb-cli</artifactId>
+      <version>${labukdb.version}</version>
+      <exclusions>
+        <exclusion><groupId>org.apache.hadoop</groupId><artifactId>hadoop-aws</artifactId></exclusion>
+        <exclusion><groupId>org.apache.hadoop</groupId><artifactId>hadoop-azure</artifactId></exclusion>
+      </exclusions>
+    </dependency>
+    <!-- labukDB's parent marks the SQL parser optional, so it has to be asked for. -->
+    <dependency>
+      <groupId>com.github.jsqlparser</groupId>
+      <artifactId>jsqlparser</artifactId>
+      <optional>false</optional>
+    </dependency>
   </dependencies>
 
   <build>

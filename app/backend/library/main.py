@@ -1,5 +1,4 @@
 """Labuk Library: local API and web app. Listens on 127.0.0.1 only."""
-import hashlib
 import mimetypes
 import os
 import re
@@ -19,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import articles, commits, indexer, lake, repos, search, semantic, studies, timeline, videos
+from . import articles, commits, indexer, lake, links, progress, quiz, repos, search, semantic, studies, timeline, videos
 from .config import COVERS, RESOURCES, ROOT, UI
 from .db import connect, init, log_event, rows
 
@@ -40,12 +39,17 @@ async def lifespan(_):
         videos.import_vault()
     # Reading the concept counts once here keeps the Concepts page instant.
     threading.Thread(target=concept_counts, daemon=True).start()
-    threading.Thread(target=semantic.warm, daemon=True).start()
+    threading.Thread(target=warm, daemon=True).start()
     yield
     worker.shutdown(wait=False, cancel_futures=True)
     if adding["process"] and adding["process"].poll() is None:
         adding["process"].terminate()  # finished books are kept; the rest continue next time
     lake.stop()
+
+
+def warm():
+    semantic.warm()
+    links.sync()
 
 
 app = FastAPI(title="Labuk Library", lifespan=lifespan)
@@ -100,23 +104,32 @@ class WatchIn(BaseModel):
     section: int
 
 
+Kind = Literal["book", "article", "repo"]
+
+
+class WordsIn(BaseModel):
+    text: str
+
+
+class QuizIn(BaseModel):
+    kind: Kind
+    ref: str
+    page: int | None = None
+
+
+class LinkIn(BaseModel):
+    url: str
+    state: Literal["saved", "read", "hidden"] | None = None
+
+
+class QueryIn(BaseModel):
+    sql: str
+
+
 def found(x, what):
     if not x:
         raise HTTPException(404, f"{what} not found")
     return x
-
-
-def sync_cards(con):
-    """Cards follow the quizzes in the Markdown files; the schedule is kept per question."""
-    cards, ids = {}, set()
-    for s in studies.all_studies():
-        for i, q in enumerate(s["quiz"]):
-            cid = hashlib.sha1(f"{s['slug']}|{q['q']}".encode()).hexdigest()[:16]
-            ids.add(cid)
-            cards[cid] = {"id": cid, "study": s["slug"], "title": s["title"], **q}
-            con.execute("insert into cards(id,study,idx,due) values(?,?,?,?) on conflict(id) do update set idx=excluded.idx",
-                        (cid, s["slug"], i, time.time()))
-    return cards
 
 
 def concept_counts():
@@ -136,11 +149,12 @@ def brief(s):
 @app.get("/api/home")
 def home():
     with connect() as con:
-        cards = sync_cards(con)
+        cards = quiz.every(con)
         due = sum(r["id"] in cards for r in rows(con, "select id from cards where due<=?", time.time()))
         n = con.execute("select count(*), sum(page_count) from books").fetchone()
         return {"books": n[0], "pages": n[1] or 0, "archived": len(list(studies.ARCHIVE.glob("*.md"))),
                 "videos": con.execute("select count(*) from videos where hidden is null").fetchone()[0],
+                "articles": con.execute("select count(*) from links where state is not 'hidden'").fetchone()[0],
                 "studies": [brief(s) | {"read": len(studies.understood(con, s))} for s in studies.all_studies()],
                 "shelves": rows(con, """select shelf, count(*) books, count(opened) opened, group_concat(title, '; ') titles
                     from (select * from books order by words desc) group by shelf order by shelf"""),
@@ -331,7 +345,8 @@ def build(vid: str, body: BuildIn):
     def task(report):
         out = videos.build(vid, body.writer, report, body.replace)
         if body.writer == "claude" and not out["warning"]:
-            find_articles(vid)  # as a task of its own, so the page can be read meanwhile
+            find_articles(vid)  # tasks of their own, so the page can be read meanwhile
+            sort_questions()
         return out
     return enqueue(vid, task, failed)
 
@@ -346,7 +361,13 @@ def article_list(vid: str):
 def find_articles(vid: str):
     with connect() as con:
         found(con.execute("select 1 from videos where id=?", (vid,)).fetchone(), "Video")
-    return busy_with("articles:" + vid) or enqueue("articles:" + vid, lambda report: articles.for_video(vid, report))
+    return busy_with("articles:" + vid) or enqueue("articles:" + vid, lambda report: listed(articles.for_video(vid, report)))
+
+
+def listed(out):
+    """Articles a task has just found belong in the reading list too."""
+    links.sync()
+    return out
 
 
 def enqueue(key, task, failed=lambda text: None):
@@ -417,7 +438,7 @@ def review_commits(owner: str, name: str, body: CommitsIn):
     rid = repo_key(owner, name)
     if not all(re.fullmatch(r"[0-9a-f]{40}", s) for s in (body.first, body.sha)):
         raise HTTPException(422, "That is not a commit.")
-    return busy_with("repo:" + rid) or enqueue("repo:" + rid, lambda report: commits.review(rid, body.first, body.sha, report))
+    return busy_with("repo:" + rid) or enqueue("repo:" + rid, lambda report: listed(commits.review(rid, body.first, body.sha, report)))
 
 
 @app.get("/api/repos/{owner}/{name}/commits/{key}")
@@ -553,43 +574,123 @@ def concept(slug: str):
 
 
 @app.get("/api/review")
-def review(study: str | None = None):
-    """Cards due now, or every card of one study page."""
-    with connect() as con:
-        cards, now = sync_cards(con), time.time()
-        state = {r["id"]: r for r in rows(con, "select * from cards order by due") if r["id"] in cards}
-        pick = [i for i, r in state.items() if (cards[i]["study"] == study if study else r["due"] <= now)]
-        later = sorted(r["due"] for r in state.values() if r["due"] > now)
-        # The answer stays on the server until the person has chosen.
-        return {"cards": [{k: cards[i][k] for k in ("id", "study", "title", "q", "options")} | {"reps": state[i]["reps"]} for i in pick],
-                "next": later[0] if later else None, "total": len(cards)}
+def review(kind: str = "", ref: str = "", now: bool = False):
+    """Questions due now, or every question about one source."""
+    return quiz.review(kind, ref, now)
 
 
 @app.post("/api/review/{card_id}")
 def answer(card_id: str, body: AnswerIn):
-    with connect() as con:
-        card = found(sync_cards(con).get(card_id), "Question")
-        r = con.execute("select * from cards where id=?", (card_id,)).fetchone()
-        right = body.choice == card["answer"]
-        if right:
-            days = [1, 3][r["reps"]] if r["reps"] < 2 else round(r["days"] * r["ease"], 1)
-            ease, reps, due = min(2.8, r["ease"] + 0.05), r["reps"] + 1, time.time() + days * 86400
-        else:
-            days, ease, reps, due = 0, max(1.3, r["ease"] - 0.2), 0, time.time() + 600
-        con.execute("update cards set due=?,days=?,ease=?,reps=?,lapses=lapses+? where id=?",
-                    (due, days, ease, reps, 0 if right else 1, card_id))
-        log_event(con, "quiz_answer", card["study"], card["q"], 1.0 if right else 0.0)
-    return {"right": right, "answer": card["answer"], "why": card["why"], "days": days}
+    return found(quiz.choose(card_id, body.choice), "Question")
 
 
-@app.get("/api/history")
-def history():
+@app.post("/api/review/{card_id}/write")
+def answer_in_words(card_id: str, body: WordsIn):
+    """Marked by Claude while the person waits, outside the queue of slow tasks."""
+    text = body.text.strip()
+    if not 3 <= len(text) <= 4000:
+        raise HTTPException(422, "Write an answer of up to 4,000 characters.")
     try:
-        return lake.history()
-    except Exception as e:
-        with connect() as con:
-            n = con.execute("select count(*) from events").fetchone()[0]
-        raise HTTPException(503, f"labukDB is not available ({str(e)[:200]}). {n} events are safe in the local database.")
+        return found(quiz.write(card_id, text), "Question")
+    except RuntimeError as e:
+        raise HTTPException(502, f"Claude could not check this answer: {str(e)[:200]}")
+
+
+@app.get("/api/quiz")
+def quiz_standing(kind: Kind, ref: str, page: int | None = None):
+    looking = busy_with("quiz:" + quiz_key(kind, ref, page))
+    return found(quiz.standing(kind, ref, page), "Source") | {"working": looking["step"] if looking else None}
+
+
+@app.post("/api/quiz")
+def make_quiz(body: QuizIn):
+    key = "quiz:" + quiz_key(body.kind, body.ref, body.page)
+    return busy_with(key) or enqueue(key, lambda report: quiz.make(body.kind, body.ref, body.page, report))
+
+
+@app.delete("/api/quiz")
+def delete_quiz(kind: Kind, ref: str):
+    quiz.forget(kind, ref)
+    return {"ok": True}
+
+
+def quiz_key(kind, ref, page):
+    with connect() as con:
+        return kind + ":" + found(quiz.about(con, kind, ref, page), "Source")["ref"]
+
+
+@app.post("/api/quiz/sort")
+def sort_questions():
+    return busy_with("quiz:sort") or enqueue("quiz:sort", quiz.label)
+
+
+@app.get("/api/articles")
+def all_articles():
+    return links.listing()
+
+
+@app.post("/api/articles")
+def add_article(body: VideoIn):
+    try:
+        return links.add_mine(body.url.strip())
+    except RuntimeError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.put("/api/articles/state")
+def article_state(body: LinkIn):
+    found(links.mark(body.url, body.state), "Article")
+    return {"ok": True}
+
+
+@app.get("/api/books/{book_id}/related")
+def related(book_id: int, page: int = 1):
+    out = found(links.related(book_id, page), "Book")
+    looking = busy_with("related:" + out["ref"])
+    return out | {"working": looking["step"] if looking else None}
+
+
+@app.post("/api/books/{book_id}/related")
+def find_related(book_id: int, body: PageIn):
+    with connect() as con:
+        key = "related:" + found(links.span(con, book_id, body.page), "Book")["ref"]
+    return busy_with(key) or enqueue(key, lambda report: links.find_more(book_id, body.page, report))
+
+
+@app.post("/api/books/{book_id}/read")
+def page_read(book_id: int, body: PageIn):
+    found(progress.log_page(book_id, body.page), "Page")
+    return {"ok": True}
+
+
+@app.get("/api/progress")
+def my_progress(engine: bool = True):
+    """Without `engine`, answered by SQLite alone, which is instant."""
+    return progress.report(engine)
+
+
+@app.post("/api/progress/check")
+def check_engine():
+    try:
+        return progress.check()
+    except lake.Trouble as e:
+        raise HTTPException(503, f"labukDB is not available: {e}")
+
+
+@app.post("/api/progress/query")
+def try_query(body: QueryIn):
+    if not 8 <= len(body.sql) <= 4000:
+        raise HTTPException(422, "Write a SELECT query of up to 4,000 characters.")
+    try:
+        return progress.query(body.sql)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.delete("/api/progress/issues/{key}")
+def clear_issue(key: str):
+    progress.clear_issue(key)
+    return {"ok": True}
 
 
 @app.exception_handler(sqlite3.OperationalError)

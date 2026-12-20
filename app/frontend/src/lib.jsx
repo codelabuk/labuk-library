@@ -46,8 +46,9 @@ export const shelfName = (s) => SHELVES[s] || s
 const HUES = { Airflow: 195, Orchestration: 195, 'Artificial Intelligence': 300, 'AI & ML': 300, 'GenAI & NLP': 330, 'Machinelearing & Deeplearning': 285,
   DataEngineering: 255, 'Data Engineering': 255, Database: 155, Databases: 155, Databricks: 50, Deltalake: 220, 'Delta & lakehouse': 220, Devops: 240,
   'Infra, Orchestration & Observability': 240, 'Cloud, CI/CD & Platform Engineering': 210, Flink: 350, Streaming: 350, Hadoop: 95, Kafka: 320, Linux: 130, Python: 85,
-  Spark: 62, SoftSkills: 10, 'Akka & Reactive Systems': 180, 'System Design': 270, 'Distributed systems': 270, 'Performance Engineering': 40, Programming: 110, 'Computer Science': 140 }
-const GREY = ['Interview Questions', 'Papers', 'Free Books', 'Videos']
+  Spark: 62, SoftSkills: 10, 'Akka & Reactive Systems': 180, 'System Design': 270, 'Distributed systems': 270, 'Performance Engineering': 40, Programming: 110, 'Computer Science': 140, 'Query engines': 170, 'System design': 270, 'Data engineering': 255,
+  'DevOps & Kubernetes': 240, 'Machine learning': 285, 'Generative AI': 330, MLOps: 25, 'AI/ML': 300, 'Books & Reading Priorities': 75 }
+const GREY = ['Other', 'Open Source Notes', 'Interview Questions', 'Papers', 'Free Books', 'Videos']
 /** Put on an element as its style; everything inside can then use var(--c). */
 export const hue = (s) => {
   if (!s || GREY.includes(s)) return { '--c': 'oklch(62% .02 60)' }

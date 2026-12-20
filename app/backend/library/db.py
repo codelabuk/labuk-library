@@ -32,6 +32,19 @@ create table if not exists repos(id text primary key collate nocase, data text, 
 create table if not exists reports(repo text, id text, data text, at real, primary key(repo, id));
 create table if not exists questions(repo text, id text, data text, at real, primary key(repo, id));
 create table if not exists articles(video_id text primary key, data text, added real);
+-- Articles to read. `source` says where a link came from: vault, video, repo, book or mine. `ref` names that place.
+create table if not exists links(url text primary key, title text, site text, subject text, topic text, why text,
+  source text, ref text, added real, state text, state_at real);
+-- Questions made from a book chapter, an article or a repository. The ones about videos stay in their study pages.
+create table if not exists quiz(id text primary key, kind text, ref text, title text, data text, at real);
+create table if not exists card_concepts(id text primary key, slug text);
+create table if not exists reading(sha text, page int, day text, at real, primary key(sha, page, day)) without rowid;
+create table if not exists page_concepts(slug text, book_id int, page int, primary key(slug, book_id, page)) without rowid;
+-- Vectors of short texts, so each is worked out once.
+create table if not exists gists(text text primary key, v blob);
+-- What labukDB has been sent, and where its answers differed from SQLite's.
+create table if not exists lake_rows(tbl text, key text, hash text, primary key(tbl, key)) without rowid;
+create table if not exists engine_issues(id text primary key, name text, sql text, what text, labukdb text, sqlite text, first real, last real, times int);
 create virtual table if not exists vocab using fts5vocab(pages, 'row');
 """
 

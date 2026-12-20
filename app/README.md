@@ -21,6 +21,12 @@ citations, quizzes and notes. Everything runs on this computer at http://127.0.0
 - History questions (`timeline.py`) cover the latest 300 commits. Claude picks up to six from the list, reads those changes, and must quote a
   line from each commit it names.
 - Articles (`articles.py`) come from Hacker News search and from Claude's suggestions. Each page is opened before it can be chosen.
+- The reading list (`links.py`) is filled from `vault-data.js` of Engineering Vault, from articles found for videos, repos and chapters, and
+  from links you add. "Related" in the reader matches titles on this computer; only "Find articles on the web" uses Claude.
+- Questions (`quiz.py`) about books, articles and repos are in `data/library.db`; those about videos are in their study page. One that cannot
+  quote its source is dropped.
+- Progress (`progress.py`, `lake.py`) keeps seven Delta tables in `data/lake/` through labukDB. "Test labukDB" runs harder SQL on your data
+  and lists what fails; an issue disappears once labukDB passes it. Add your own queries to `CHECKS` in `progress.py`.
 - `notes/archive/*.md` are the study pages you archived. Restore them from Videos, Archived.
   Deleted pages leave a copy in `data/deleted-studies/`, and rebuilt ones in `data/replaced-studies/`.
 - `data/` holds the search index, covers and learning history. The index can be rebuilt; the quiz schedule, bookmarks and history cannot.
@@ -28,14 +34,14 @@ citations, quizzes and notes. Everything runs on this computer at http://127.0.0
 - Bookmarks are in `data/library.db`, stored by file content, so moving or renaming a book keeps them.
 - Search blends exact words (SQLite) with meaning (`semantic.py`). Two 23 MB models run on this computer (one finds
   candidates, one reads the best 24 against your question) and are downloaded once to `data/models/`. Put a phrase in "quotes" to search for those exact words only.
-- `app/backend/library/search.py` has the `CONCEPTS` list. Add a line to add a concept page.
+- `app/backend/library/search.py` has the `CONCEPTS` list. Add a line (name, subject, search words) to add a concept.
 
 ## Setting up on another machine
 1. `cd app/backend`, `uv venv --python 3.13 .venv`, `uv pip install --python .venv/Scripts/python.exe -r requirements.txt`
 2. `cd app/frontend`, `npm install`, `npm run build`
 3. Run `index-books.cmd` (two minutes for text, then about half an hour for meaning; you can use the app meanwhile), then `start.cmd`
-4. For the History page (needs Java 17 and Maven):
-   - In your labukDB checkout: `mvn install -DskipTests -pl labukdb-flight -am` puts labukDB in your local Maven cache
+4. For labukDB in Progress (optional, needs Java 17 and Maven):
+   - In your labukDB checkout: `mvn install -DskipTests -pl labukdb-flight,labukdb-cli -am` puts labukDB in your local Maven cache
    - In `app/labukdb`: `mvn package` collects it and its dependencies (about 100 MB) into `target/`
 
    After changing labukDB, stop the app, run both again, then start it. The version used is `labukdb.version` in

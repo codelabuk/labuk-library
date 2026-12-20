@@ -25,8 +25,13 @@ plays, the explanation, book page and transcript follow along. It also finds art
 **Search by meaning.** Ask "how to avoid processing the same message twice" and find pages about idempotence, even when
 they use different words.
 
-**Read and remember.** A scrolling PDF reader with chapters, bookmarks, notes and night pages, plus quiz questions that
-come back at growing intervals.
+**Read with context.** A scrolling PDF reader with chapters, bookmarks, notes and night pages. Beside each chapter it shows the articles,
+talks and study topics you already have on the same subject, and can look for more on request. All articles live in one reading list.
+
+**Remember it.** Ask for a quiz on a video, book chapter, paper, article, commit or whole repository. Every question carries a quote from
+its source. Choose an answer, or write your own and have Claude mark it. Questions come back at growing intervals.
+
+**See where you stand.** Progress shows weak concepts, coverage of 125 concepts in 16 subjects, pages read per week and what to study next.
 
 ## How it works
 
@@ -49,7 +54,7 @@ flowchart LR
 | Word search | SQLite FTS5 with BM25 ranking |
 | Meaning search | Two small models running locally on the CPU with ONNX Runtime |
 | Writing and reviews | Claude, through the Claude Code command line |
-| Learning history | A Delta table written and read by [labukDB](https://github.com/codelabuk/labukDB) over Arrow Flight |
+| Learning data | Seven Delta tables kept by [labukDB](https://github.com/codelabuk/labukDB): append, MERGE, compaction, vacuum, time travel and SQL |
 
 ### Design choices
 
@@ -60,13 +65,15 @@ flowchart LR
 - **The model's output is checked.** Citations can only point to pages that were supplied. A review finding is dropped if the
   line it quotes is not in the file. A suggested title is dropped if no catalogue knows it.
   Articles are opened first, and Claude chooses only from pages whose text was really there.
+- **Two engines answer the same SQL.** Progress asks labukDB and SQLite the same questions and compares. If they differ, the page shows
+  SQLite's answer and records an issue, so daily use also tests labukDB.
 - **Outside text is treated as data.** Claude gets no tools when it reads transcripts or repositories, and repository code is
   never installed or run.
 
 ## Running it
 
 It is set up for Windows. You need Python 3.13 with [uv](https://docs.astral.sh/uv/), Node.js and Git. Claude Code is needed for written
-pages and everything under Repos. Java 17 and Maven are needed only for the History page.
+pages and everything under Repos. Java 17 and Maven are needed only for the labukDB part of Progress.
 
 1. Put your PDFs in `resources/<shelf name>/`.
 2. Follow the setup steps in [app/README.md](app/README.md).
@@ -80,6 +87,9 @@ Reading, notes, quizzes and quick drafts work without Claude.
 |---|---|---|
 | Building a page, playing a video or showing its thumbnail | The video address | YouTube |
 | A page written by Claude, or finding articles for it | The transcript, the study page and matching book pages | Claude |
+| Writing a quiz, or finding articles for a chapter | The chapter, article, code or report it is about, with its title | Claude |
+| Checking an answer you wrote | The question, its source quote and your answer | Claude |
+| Linking questions to concepts | The questions and their right answers | Claude |
 | Analysing or reviewing a repository | Parts of the code, commit messages, matching book pages and, when analysing or studying commits, the titles of your books | Claude |
 | Checking suggestions | Suggested titles and authors | OpenAlex, Open Library |
 | Finding articles | Names of ideas, such as "hash join" | Hacker News search |
@@ -92,5 +102,6 @@ Books, notes and history are otherwise kept on your computer. `resources/`, `not
 - Videos need English captions, and repositories must be public.
 - Scanned PDFs without a text layer cannot be searched.
 - Answers are only as good as your shelves. If your books do not cover a topic, the app says so.
+- Pages count as read after eight seconds on screen, so Progress is an estimate.
 - Code reviews cover up to eight important files. Treat the findings as leads to check.
 
