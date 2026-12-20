@@ -230,6 +230,7 @@ def put_away(vid, state):
         con.execute("update videos set hidden=? where id=?", (state, vid))
         if state == "deleted":
             con.execute("delete from transcript where video_id=?", (vid,))
+            con.execute("delete from articles where video_id=?", (vid,))
             con.execute("update videos set status='new', error=null where id=?", (vid,))
 
 

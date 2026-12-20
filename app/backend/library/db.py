@@ -29,6 +29,8 @@ create table if not exists events(
   id integer primary key, ts real, kind text, ref text, title text, value real,
   synced int default 0);
 create table if not exists repos(id text primary key collate nocase, data text, added real);
+create table if not exists reports(repo text, id text, data text, at real, primary key(repo, id));
+create table if not exists articles(video_id text primary key, data text, added real);
 create virtual table if not exists vocab using fts5vocab(pages, 'row');
 """
 

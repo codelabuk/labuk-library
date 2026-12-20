@@ -11,12 +11,15 @@ what you are watching or reading, and opens them beside it.
 
 **Learn from a video.** Paste a YouTube link. The app reads the captions, splits the talk into topics and finds the best
 pages in your books for each one. You get a study page with explanations, page citations and a quiz. While the video
-plays, the explanation, book page and transcript follow along.
+plays, the explanation, book page and transcript follow along. It also finds articles worth reading next.
 
 **Learn from code.** Paste a public GitHub link. The app works out which engineering ideas the project depends on and shows:
 - the pages you already own that explain them
 - papers and books worth adding, each confirmed in a public catalogue, with one-click download when a free copy is offered openly
 - a code review where every finding points to a real line, with book pages that explain the idea when your library has them
+- a report on any commit, or several in a row: what changed and why, risks tied to lines of that change, tests that are missing, and
+  questions to practise explaining it
+- a map linking commits, files and ideas to the pages, papers, articles and talks that explain them
 
 **Search by meaning.** Ask "how to avoid processing the same message twice" and find pages about idempotence, even when
 they use different words.
@@ -55,6 +58,7 @@ flowchart LR
 - **No vector database.** About 57,000 passages fit in memory, where comparing against all of them takes milliseconds.
 - **The model's output is checked.** Citations can only point to pages that were supplied. A review finding is dropped if the
   line it quotes is not in the file. A suggested title is dropped if no catalogue knows it.
+  Articles are opened first, and Claude chooses only from pages whose text was really there.
 - **Outside text is treated as data.** Claude gets no tools when it reads transcripts or repositories, and repository code is
   never installed or run.
 
@@ -74,9 +78,11 @@ Reading, notes, quizzes and quick drafts work without Claude.
 | When | What is sent | To |
 |---|---|---|
 | Building a page, playing a video or showing its thumbnail | The video address | YouTube |
-| A page written by Claude | The transcript and matching book pages | Claude |
-| Analysing or reviewing a repository | Parts of the code, commit messages, matching book pages and, when analysing, the titles of your books | Claude |
+| A page written by Claude, or finding articles for it | The transcript, the study page and matching book pages | Claude |
+| Analysing or reviewing a repository | Parts of the code, commit messages, matching book pages and, when analysing or studying commits, the titles of your books | Claude |
 | Checking suggestions | Suggested titles and authors | OpenAlex, Open Library |
+| Finding articles | Names of ideas, such as "hash join" | Hacker News search |
+| Checking articles | A normal page request, without anything about you or your library | The sites that host them |
 
 Books, notes and history are otherwise kept on your computer. `resources/`, `notes/` and `data/` are ignored by git.
 
@@ -87,4 +93,3 @@ Books, notes and history are otherwise kept on your computer. `resources/`, `not
 - Answers are only as good as your shelves. If your books do not cover a topic, the app says so.
 - Code reviews cover up to eight important files. Treat the findings as leads to check.
 
-Built with the help of [Claude Code](https://claude.com/claude-code).

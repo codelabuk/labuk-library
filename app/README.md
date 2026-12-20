@@ -15,7 +15,10 @@ citations, quizzes and notes. Everything runs on this computer at http://127.0.0
 - Reader keys: arrows turn pages, B bookmarks, F hides the menus. Video keys: arrows skip 10 seconds, K plays or pauses.
 - Repos: paste a public GitHub link. The code is read as text and never run. Parts of it, and matching book pages, go to Claude on
   your plan. Suggested titles are checked in OpenAlex or Open Library, and only openly free PDFs can be added (to `resources/Papers` or
-  `resources/Free Books`). Results are kept in `data/library.db` and a copy of the code in `data/repos/`.
+  `resources/Free Books`). Results are kept in `data/library.db` and a copy of the code and recent commits in `data/repos/`.
+- Commit reports (`commits.py`) use git for the exact change, so every risk quotes a line of it. A very large range is read in part, and the
+  report lists what was left out. The Map shows only links made by those reports and the project analysis.
+- Articles (`articles.py`) come from Hacker News search and from Claude's suggestions. Each page is opened before it can be chosen.
 - `notes/archive/*.md` are the study pages you archived. Restore them from Videos, Archived.
   Deleted pages leave a copy in `data/deleted-studies/`, and rebuilt ones in `data/replaced-studies/`.
 - `data/` holds the search index, covers and learning history. The index can be rebuilt; the quiz schedule, bookmarks and history cannot.

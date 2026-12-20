@@ -12,7 +12,7 @@ const ytLink = (id, start) => `https://www.youtube.com/watch?v=${id}&t=${start}s
 
 export default function App() {
   const [at, setAt] = useState(route)
-  const [view, a, b, c] = at
+  const [view, a, b, c, d] = at
   const field = useRef()
   const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
   useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; localStorage.setItem('theme', dark ? 'dark' : 'light') }, [dark])
@@ -39,7 +39,7 @@ export default function App() {
       case 'books': return <Books key={a} shelf={a} />
       case 'book': return <Reader key={a} id={+a} at={at} page={b ? +b : null} terms={c || ''} />
       case 'videos': return <Videos key={a} first={a} />
-      case 'repos': return a && b ? <Repo key={a + b} id={`${a}/${b}`} first={c} /> : <Repos />
+      case 'repos': return a && b ? <Repo key={a + b} id={`${a}/${b}`} first={c} item={d} /> : <Repos />
       case 'concepts': return <Concepts />
       case 'concept': return <Concept key={a} slug={a} />
       case 'review': return <Review key={a || 'due'} study={a} />

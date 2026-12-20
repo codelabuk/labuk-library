@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import indexer, lake, repos, search, semantic, studies, videos
+from . import articles, commits, indexer, lake, repos, search, semantic, studies, videos
 from .config import COVERS, RESOURCES, ROOT, UI
 from .db import connect, init, log_event, rows
 
@@ -65,6 +65,11 @@ class BuildIn(BaseModel):
 class DownloadIn(BaseModel):
     kind: Literal["paper", "book"]
     n: int
+
+
+class CommitsIn(BaseModel):
+    first: str
+    sha: str
 
 
 class StateIn(BaseModel):
@@ -318,7 +323,26 @@ def build(vid: str, body: BuildIn):
         if not studies.path_of(vid):  # an existing page is untouched by a failed rebuild
             with connect() as con:
                 con.execute("update videos set status='failed', error=? where id=?", (text, vid))
-    return enqueue(vid, lambda report: videos.build(vid, body.writer, report, body.replace), failed)
+
+    def task(report):
+        out = videos.build(vid, body.writer, report, body.replace)
+        if body.writer == "claude" and not out["warning"]:
+            find_articles(vid)  # as a task of its own, so the page can be read meanwhile
+        return out
+    return enqueue(vid, task, failed)
+
+
+@app.get("/api/videos/{vid}/articles")
+def article_list(vid: str):
+    looking = busy_with("articles:" + vid)
+    return {"items": None} | (articles.load(vid) or {}) | {"looking": looking["step"] if looking else None}
+
+
+@app.post("/api/videos/{vid}/articles")
+def find_articles(vid: str):
+    with connect() as con:
+        found(con.execute("select 1 from videos where id=?", (vid,)).fetchone(), "Video")
+    return busy_with("articles:" + vid) or enqueue("articles:" + vid, lambda report: articles.for_video(vid, report))
 
 
 def enqueue(key, task, failed=lambda text: None):
@@ -363,7 +387,7 @@ def repo_key(owner, name):
 def repo(owner: str, name: str):
     d = found(repos.detail(f"{owner}/{name}"), "Repository")
     job = busy_with("repo:" + d["id"])
-    return d | {"working": job["step"] if job else None}
+    return d | {"working": job["step"] if job else None, "reports": commits.listing(d["id"])}
 
 
 @app.post("/api/repos/{owner}/{name}/analyse")
@@ -376,6 +400,47 @@ def analyse_repo(owner: str, name: str):
 def review_repo(owner: str, name: str):
     rid = repo_key(owner, name)
     return busy_with("repo:" + rid) or enqueue("repo:" + rid, lambda report: repos.review(rid, report))
+
+
+@app.post("/api/repos/{owner}/{name}/log")
+def read_commits(owner: str, name: str):
+    rid = repo_key(owner, name)
+    return busy_with("repo:" + rid) or enqueue("repo:" + rid, lambda report: commits.refresh(rid, report))
+
+
+@app.post("/api/repos/{owner}/{name}/commits")
+def review_commits(owner: str, name: str, body: CommitsIn):
+    rid = repo_key(owner, name)
+    if not all(re.fullmatch(r"[0-9a-f]{40}", s) for s in (body.first, body.sha)):
+        raise HTTPException(422, "That is not a commit.")
+    return busy_with("repo:" + rid) or enqueue("repo:" + rid, lambda report: commits.review(rid, body.first, body.sha, report))
+
+
+@app.get("/api/repos/{owner}/{name}/commits/{key}")
+def commit_report(owner: str, name: str, key: str):
+    return found(commits.detail(repo_key(owner, name), key), "Report")
+
+
+@app.delete("/api/repos/{owner}/{name}/commits/{key}")
+def delete_report(owner: str, name: str, key: str):
+    commits.remove(repo_key(owner, name), key)
+    return {"ok": True}
+
+
+@app.post("/api/repos/{owner}/{name}/commits/{key}/download")
+def download_for_report(owner: str, name: str, key: str, body: DownloadIn):
+    rid = repo_key(owner, name)
+
+    def task(report):
+        out = commits.download(rid, key, body.kind, body.n, report)
+        add_books()
+        return out
+    return enqueue("download:" + rid, task)
+
+
+@app.get("/api/repos/{owner}/{name}/map")
+def repo_map(owner: str, name: str):
+    return commits.graph(repo_key(owner, name))
 
 
 @app.post("/api/repos/{owner}/{name}/download")

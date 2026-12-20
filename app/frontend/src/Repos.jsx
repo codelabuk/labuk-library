@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api, go, html, Pick, plural, Snippet, Status, useApi } from './lib'
+import { Commits, Finds, gh, Map_, Refs, Report } from './Commits'
 import PdfPage from './Pdf'
 import { useJob } from './Study'
-
-const gh = (d, file, line) => `https://github.com/${d.id}/blob/${d.sha}/${file.split('/').map(encodeURIComponent).join('/')}${line ? '#L' + line : ''}`
 
 export function Repos() {
   const { data, error, reload } = useApi('/repos')
@@ -34,10 +33,12 @@ export function Repos() {
   </main>
 }
 
-export function Repo({ id, first }) {
+export function Repo({ id, first, item }) {
   const { data: d, error, reload } = useApi(`/repos/${id}`)
   const [tab, setTab] = useState(first || 'topics'), [src, setSrc] = useState(null), [sure, setSure] = useState(false), [bad, setBad] = useState('')
-  const work = useJob(reload), get = useJob(reload)
+  const work = useJob(j => { reload(); if (j.state === 'done' && j.report) go(`/repos/${id}/commits/${j.report}`) }), get = useJob(reload)
+  useEffect(() => { if (first) setTab(first) }, [first, item])
+  const show = (t) => { setTab(t); history.replaceState(null, '', `#/repos/${id}/${t}`); window.dispatchEvent(new HashChangeEvent('hashchange')) }
   const all = d ? [...(d.papers || []), ...(d.books || [])] : [], waiting = all.some(x => x.state === 'adding')
   useEffect(() => { // new books appear here as soon as they have been indexed
     if (!waiting) return
@@ -52,7 +53,7 @@ export function Repo({ id, first }) {
   const drop = () => api(`/repos/${id}`, 'DELETE').then(() => go('/repos'), e => setBad(e.message))
   const open = (p, why) => setSrc({ book: p.book_id ?? p.book, page: p.page, title: p.title, why })
   const r = d.review
-  return <div className="study repo">
+  return <div className={tab === 'map' ? 'study repo wide' : 'study repo'}>
     <main>
       <header className="study-head">
         <div className="head-row"><a href="#/repos">Repos</a>
@@ -66,26 +67,19 @@ export function Repo({ id, first }) {
         {!d.sha && !busy && <p className="bad">{d.error || 'This repository has not been analysed yet.'}</p>}
       </header>
       {d.sha && <>
-        <div className="prose" dangerouslySetInnerHTML={html(`${d.about}\n\n**What the commits show.** ${d.history}`)} />
-        <Pick label="Section" value={tab} set={setTab} options={[['topics', 'In your library'], ['new', `New to read (${all.length})`], ['review', 'Code review']]} />
+        {!item && tab !== 'map' && <div className="prose" dangerouslySetInnerHTML={html(`${d.about}\n\n**What the commits show.** ${d.history}`)} />}
+        <Pick label="Section" value={tab} set={show} options={[['topics', 'In your library'], ['new', `New to read (${all.length})`], ['review', 'Whole project review'], ['commits', 'Commits'], ['map', 'Map']]} />
 
         {tab === 'topics' && d.topics.map(t => <section key={t.name}><h2>{t.name}</h2><div dangerouslySetInnerHTML={html(t.why)} />
-          {t.files.length > 0 && <p className="tags">{t.files.map(f => <a key={f} className="file" href={gh(d, f)} target="_blank" rel="noreferrer">{f}</a>)}</p>}
+          {t.files.length > 0 && <p className="tags">{t.files.map(f => <a key={f} className="file" href={gh(id, d.sha, f)} target="_blank" rel="noreferrer">{f}</a>)}</p>}
           <ol className="sources">{t.pages.map(p => <li key={p.book_id + '-' + p.page}><button aria-current={src?.book === p.book_id && src?.page === p.page || undefined} onClick={() => open(p, t.name)}>
             <span><b>{p.title}</b> p. {p.page}<small><Snippet text={p.snippet} /></small></span></button></li>)}</ol>
           {!t.pages.length && <p className="weak">Your library does not cover this yet. {all.some(x => x.topic === t.name)
-            ? <button onClick={() => setTab('new')}>See what to read</button> : 'No reading was found for it either.'}</p>}</section>)}
+            ? <button onClick={() => show('new')}>See what to read</button> : 'No reading was found for it either.'}</p>}</section>)}
 
         {tab === 'new' && <>
           {[['papers', 'Papers', 'paper'], ['books', 'Books', 'book']].map(([key, name, kind]) => d[key].length > 0 && <section key={key}><h2>{name}</h2>
-            <ul className="finds">{d[key].map((x, n) => { const path = `/repos/${id}/download`, mine = get.job?.item === kind + n
-              return <li key={x.title}><div><b>{x.title}</b><small>{[x.authors, x.year].filter(Boolean).join(', ')}</small><p>{x.why}</p>
-                {mine && get.job.state === 'failed' && <p className="bad" role="alert">{get.job.step}</p>}</div>
-                <div className="acts">{x.state === 'ready' ? <a className="button" href={`#/book/${x.book}`}>Read it</a>
-                  : x.state === 'adding' ? <span role="status">Adding to your library…</span>
-                    : x.pdf ? <button className="main" disabled={get.busy} onClick={() => get.run(path, { kind, n }, { item: kind + n })}>{mine && get.busy ? 'Downloading…' : 'Add to library'}</button>
-                      : <span>No free copy found</span>}
-                  {x.link && <a href={x.link} target="_blank" rel="noreferrer">About it</a>}</div></li> })}</ul></section>)}
+            <Finds items={d[key].map((x, n) => ({ ...x, n }))} kind={kind} path={`/repos/${id}/download`} get={get} /></section>)}
           {!all.length && <Status>No new reading was confirmed for this project.</Status>}
           <p className="meta small">Every title here was found in a public catalogue. {d.dropped.unknown > 0 && `${plural(d.dropped.unknown, 'suggestion')} could not be confirmed and ${d.dropped.unknown === 1 ? 'was' : 'were'} left out. `}
             {d.dropped.offline > 0 && `${d.dropped.offline} could not be checked because the catalogue did not answer; analyse again to retry. `}
@@ -98,7 +92,7 @@ export function Repo({ id, first }) {
           {r && <>
             <div className="prose" dangerouslySetInnerHTML={html(r.summary)} />
             {r.findings.map((f, i) => <article className="finding" key={i}><h3><em className={f.severity}>{f.severity}</em>{f.title}</h3>
-              <a className="file" href={gh(d, f.file, f.line)} target="_blank" rel="noreferrer">{f.file}:{f.line}</a>
+              <a className="file" href={gh(id, d.sha, f.file, f.line)} target="_blank" rel="noreferrer">{f.file}:{f.line}</a>
               <pre>{f.code.split('\n').map((l, k) => <span key={k} className={f.from + k === f.line ? 'hit-line' : ''}><i>{f.from + k}</i>{l.replaceAll('\t', '    ') + '\n'}</span>)}</pre>
               <div className="prose" dangerouslySetInnerHTML={html(f.problem)} />
               <div className="prose" dangerouslySetInnerHTML={html('**Fix.** ' + f.fix)} /><Refs list={f.refs} r={r} open={open} says={f.says} />
@@ -108,17 +102,17 @@ export function Repo({ id, first }) {
             <p className="meta small">Files read: {r.files.join(', ')}. {r.cut.length > 0 && `Only the first part of ${r.cut.join(', ')} was read. `}The code was read, not run, so check each point before acting on it.
               {r.lost > 0 && ` ${plural(r.lost, 'point')} did not match a real line of code and ${r.lost === 1 ? 'was' : 'were'} left out.`}</p></>}
         </section>}
+
+        {tab === 'commits' && (item ? <Report key={item} id={d.id} item={item} open={open} busy={busy} work={work} /> : <Commits id={d.id} d={d} busy={busy} work={work} />)}
+        {tab === 'map' && <Map_ id={d.id} sha={d.sha} />}
       </>}
     </main>
-    <aside>{src ? <><div className="src"><div><a href={`#/book/${src.book}/${src.page}`}>{src.title}</a><small>{src.why}</small></div>
+    <aside hidden={tab === 'map'}>{src ? <><div className="src"><div><a href={`#/book/${src.book}/${src.page}`}>{src.title}</a><small>{src.why}</small></div>
       <div className="turn"><button aria-label="Previous page" disabled={src.page <= 1} onClick={() => setSrc({ ...src, page: src.page - 1 })}>‹</button><span>p. {src.page}</span>
         <button aria-label="Next page" onClick={() => setSrc({ ...src, page: src.page + 1 })}>›</button></div></div>
       <PdfPage book={src.book} page={src.page} /></> : <Status>Pages from your books open here.</Status>}</aside>
   </div>
 }
-
-const Refs = ({ list, r, open, says = {} }) => list.length > 0 && <ul className="refs">{list.map(n => r.refs.find(x => x.n === n)).filter(Boolean).map(x =>
-  <li key={x.n}><button onClick={() => open(x, says[x.n] || x.topic)}>{x.title}, p. {x.page}</button>{says[x.n] && <span>{says[x.n]}</span>}</li>)}</ul>
 
 // Work started in another tab, or before the page was reloaded, is still followed.
 function Watch({ step, own, reload }) {

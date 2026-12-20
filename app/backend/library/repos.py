@@ -96,7 +96,10 @@ def listing():
 def remove(rid):
     with connect() as con:
         con.execute("delete from repos where id=?", (rid,))
+        con.execute("delete from reports where repo=? collate nocase", (rid,))
     zip_of(rid).unlink(missing_ok=True)
+    if git_of(rid).exists():
+        wipe(git_of(rid))
 
 
 def repo_id(url):
@@ -115,43 +118,64 @@ def get(url, limit=4 * 2 ** 20, timeout=25, *handlers):
         return r.read(limit)
 
 
-def history(rid, folder):
-    """Recent commits and how often each file changed. Fetches no file contents."""
+def git(*args, folder=None, timeout=120):
     env = os.environ | {"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never", "GIT_CONFIG_NOSYSTEM": "1"}
-    git = ["git", "-c", "credential.helper=", "-c", "core.hooksPath=" + os.devnull, "-c", "protocol.allow=never", "-c", "protocol.https.allow=always"]
-    run = subprocess.run([*git, "clone", "--quiet", "--bare", "--filter=blob:none", "--depth=300", "--single-branch", "--no-tags", "--",
-                          f"https://github.com/{rid}.git", str(folder)],
-                         capture_output=True, text=True, encoding="utf8", errors="replace", timeout=300, env=env, stdin=subprocess.DEVNULL)
-    if run.returncode:
-        private = re.search(r"not found|could not read Username|Authentication|terminal prompts", run.stderr)
-        raise RuntimeError("GitHub has no public repository at that address. Private ones are not supported."
-                           if private else "Could not read the repository: " + run.stderr.strip()[-200:])
-    log = subprocess.run([*git, "-C", str(folder), "log", "--no-renames", "--name-only", "--no-merges", "--date=short", "--format=%x01%H%x02%ad%x02%s"],
-                         capture_output=True, text=True, encoding="utf8", errors="replace", timeout=120, env=env, stdin=subprocess.DEVNULL).stdout
-    commits, changed = [], Counter()
-    parts = [p for p in log.split("\x01") if p.strip()]
-    for i, part in enumerate(parts):
-        head, _, files = part.partition("\n")
-        sha, day, subject = (head.split("\x02") + ["", ""])[:3]
-        commits.append({"sha": sha, "day": day, "subject": subject[:160]})
-        if i < len(parts) - 1 or len(parts) < 290:  # the oldest commit of a shortened history lists every file
-            changed.update(f for f in files.split("\n") if f)
-    head = subprocess.run([*git, "-C", str(folder), "rev-parse", "HEAD"], capture_output=True, text=True, env=env).stdout.strip()
-    if not re.fullmatch(r"[0-9a-f]{40}", head):
-        raise RuntimeError("This repository has no commits yet.")
+    return subprocess.run(["git", "-c", "credential.helper=", "-c", "core.hooksPath=" + os.devnull, "-c", "protocol.allow=never",
+                           "-c", "protocol.https.allow=always", *(["-C", str(folder)] if folder else []), *args],
+                          capture_output=True, text=True, encoding="utf8", errors="replace", timeout=timeout, env=env, stdin=subprocess.DEVNULL)
+
+
+def git_of(rid):
+    return HOME / (rid.replace("/", "__") + ".git")
+
+
+def wipe(folder):
+    # Git marks its files read-only, which Windows refuses to delete without this.
+    shutil.rmtree(folder, onexc=lambda f, p, e: (os.chmod(p, 0o700), f(p)) if os.path.exists(p) else None)
+
+
+def history(rid):
+    """Recent commits and how often each file changed. No file contents: git gets those later, for commits that are opened."""
+    HOME.mkdir(exist_ok=True)
+    folder = HOME / (rid.replace("/", "__") + f".{time.time_ns()}.git")
+    try:
+        run = git("clone", "--quiet", "--bare", "--filter=blob:none", "--depth=300", "--single-branch", "--no-tags", "--",
+                  f"https://github.com/{rid}.git", str(folder), timeout=300)
+        if run.returncode:
+            private = re.search(r"not found|could not read Username|Authentication|terminal prompts", run.stderr)
+            raise RuntimeError("GitHub has no public repository at that address. Private ones are not supported."
+                               if private else "Could not read the repository: " + run.stderr.strip()[-200:])
+        head = git("rev-parse", "HEAD", folder=folder).stdout.strip()
+        if not re.fullmatch(r"[0-9a-f]{40}", head):
+            raise RuntimeError("This repository has no commits yet.")
+        # The oldest commit of a shortened history looks as if it added every file, so it is left out.
+        edge = set((folder / "shallow").read_text().split()) if (folder / "shallow").exists() else set()
+        log = git("-c", "core.quotepath=off", "log", "--no-renames", "--name-only", "--diff-merges=first-parent", "--date=short",
+                  "--format=%x01%H%x02%P%x02%ad%x02%s", folder=folder).stdout
+        commits, changed = [], Counter()
+        for part in log.split("\x01")[1:]:
+            top, _, names = part.partition("\n")
+            sha, parents, day, subject = (top.split("\x02") + ["", "", ""])[:4]
+            if sha in edge:
+                continue
+            names = [n for n in names.split("\n") if n]
+            commits.append({"sha": sha, "parent": parents.split(" ")[0], "day": day, "subject": subject[:160], "files": len(names),
+                            "code": sum(bool(kind(n)) for n in names)})
+            if " " not in parents:  # a merge only repeats the commits it brings in
+                changed.update(names)
+        if git_of(rid).exists():
+            wipe(git_of(rid))
+        folder.rename(git_of(rid))
+    finally:
+        if folder.exists():
+            wipe(folder)
     return head, commits, changed
 
 
 def fetch(rid, report):
     """Read the history, then the files of the latest commit as one zip that is never unpacked."""
-    HOME.mkdir(exist_ok=True)
-    folder = HOME / (rid.replace("/", "__") + f".{time.time_ns()}.git")
-    try:
-        report("Reading the commits")
-        sha, commits, changed = history(rid, folder)
-    finally:
-        # Git marks its files read-only, which Windows refuses to delete without this.
-        shutil.rmtree(folder, onexc=lambda f, p, e: (os.chmod(p, 0o700), f(p)) if os.path.exists(p) else None)
+    report("Reading the commits")
+    sha, commits, changed = history(rid)
     report("Reading the code")
     part = zip_of(rid).with_suffix(".part")
     try:
@@ -281,7 +305,7 @@ def analyse(rid, report):
     papers, books, dropped = check(d.get("papers") or [], d.get("books") or [])
     picked = [f for f in d.get("review_files") or [] if f in real and kind(f)]
     data = {"id": rid, "sha": sha, "at": time.time(), "about": text_of(d.get("about"), 900), "history": text_of(d.get("history"), 900),
-            "languages": langs, "commits": len(commits), "since": commits[-1]["day"] if commits else "", "topics": topics,
+            "languages": langs, "log": commits, "commits": len(commits), "since": commits[-1]["day"] if commits else "", "topics": topics,
             "papers": papers, "books": books, "dropped": dropped, "error": None,
             "review_files": list(dict.fromkeys([*picked, *busy]))[:8],
             "review": old.get("review") if old.get("sha") == sha else None}
@@ -476,15 +500,12 @@ def save_from(url, path, limit, too_big):
         raise RuntimeError("The website did not answer. Try again, or open its page.") from e
 
 
-def download(rid, kind_, n, report):
-    """Save one free PDF to its shelf. Only links this app found and stored can be fetched."""
-    data = load(rid) or {}
-    items = data.get({"paper": "papers", "book": "books"}[kind_], [])
-    if not 0 <= n < len(items) or not items[n].get("pdf"):
+def shelve(x, report):
+    """Save one free PDF to its shelf and return where. Only links this app found and stored reach this."""
+    if not x.get("pdf"):
         raise RuntimeError("There is no free PDF for this one.")
-    x = items[n]
     report(f"Downloading {x['title'][:60]}")
-    shelf = RESOURCES / ("Papers" if kind_ == "paper" else "Free Books")
+    shelf = RESOURCES / ("Papers" if x["kind"] == "paper" else "Free Books")
     shelf.mkdir(exist_ok=True)
     name = re.sub(r"\s+", " ", re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", x["title"])).strip(" .")[:110] or "Untitled"
     path, part = shelf / f"{name}.pdf", DATA / f"download-{time.time_ns()}.part"
@@ -497,24 +518,37 @@ def download(rid, kind_, n, report):
             shutil.move(part, path)
         finally:
             part.unlink(missing_ok=True)
+    return path.relative_to(RESOURCES).as_posix()
+
+
+def download(rid, kind_, n, report):
+    items = (load(rid) or {}).get({"paper": "papers", "book": "books"}[kind_], [])
+    if not 0 <= n < len(items):
+        raise RuntimeError("That suggestion is no longer there.")
+    path = shelve(items[n], report)
     data = load(rid)
     if data:
         for y in data["papers"] + data["books"]:
-            if y["title"] == x["title"]:
-                y["path"] = path.relative_to(RESOURCES).as_posix()
+            if y["title"] == items[n]["title"]:
+                y["path"] = path
         save(rid, data)
     return {"repo": rid}
+
+
+def states(items):
+    """Mark which suggestions are already in the library."""
+    with connect() as con:
+        have = {r["path"]: r for r in rows(con, "select id,path,title,vec from books")}
+    for x in items:
+        b = have.get(x.get("path")) or next((b for b in have.values() if alike(b["title"], x["title"])), None)
+        x["book"] = b["id"] if b else None
+        x["state"] = "ready" if b and b["vec"] else "adding" if b or x.get("path") else None
 
 
 def detail(rid):
     d = load(rid)
     if d:
-        with connect() as con:
-            have = {r["path"]: r for r in rows(con, "select id,path,title,vec from books")}
-        for x in d.get("papers", []) + d.get("books", []):
-            b = have.get(x.get("path")) or next((b for b in have.values() if alike(b["title"], x["title"])), None)
-            x["book"] = b["id"] if b else None
-            x["state"] = "ready" if b and b["vec"] else "adding" if b or x.get("path") else None
+        states(d.get("papers", []) + d.get("books", []))
     return d
 
 

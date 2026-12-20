@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api, Bar, clock, go, html, Manage, Note, Pick, plural, Status, useApi, useKept } from './lib'
+import { ArticleList } from './Commits'
 import PdfPage from './Pdf'
 import DeltaLab from './Lab'
 
@@ -47,8 +48,14 @@ export default function Study({ slug, at }) {
   const [now, setNow] = useState(-1), [playing, setPlaying] = useState(false), [rate, setRate] = useKept('speed', 1)
   const [read, setRead] = useState([]), [away, setAway] = useState(false), [shut, setShut] = useState(false)
   const yt = useRef(), stage = useRef(), side = useRef(), touched = useRef(0), note = useRef(null)
-  const { job, start, busy } = useBuild(j => j.state === 'done' && reload())
-  const video = s?.video, length = s?.duration || 0
+  const { job, start, busy } = useBuild(j => { if (j.state === 'done') { reload(); more.reload() } })
+  const video = s?.video, more = useApi(video && `/videos/${video}/articles`), find = useJob(more.reload)
+  const length = s?.duration || 0
+  useEffect(() => { // articles are looked for after the page is written, so ask again until they are there
+    if (!more.data?.looking) return
+    const t = setTimeout(more.reload, 3000)
+    return () => clearTimeout(t)
+  }, [more.data])
   const onInfo = useCallback((i) => {
     if (typeof i.currentTime === 'number') setNow(Math.floor(i.currentTime))
     if (typeof i.playerState === 'number') setPlaying(i.playerState === 1 || i.playerState === 3) // 3 is loading, on its way to playing
@@ -92,7 +99,7 @@ export default function Study({ slug, at }) {
   if (!s.sections.length) return <main className="page"><h1>{s.title}</h1><Status>This page has no topics yet.</Status></main>
 
   const watching = mode === 'watch', shown = Math.max(current, 0), topic = s.sections[shown]
-  const tabs = [...(watching ? [['now', 'Explained'], ['topics', 'Topics']] : []), ['source', 'Book'],
+  const tabs = [...(watching ? [['now', 'Explained'], ['topics', 'Topics']] : []), ['source', 'Book'], ...(watching ? [['more', 'Articles']] : []),
     ['all', watching ? 'Sources' : `Sources (${s.citations.length})`], ['talk', 'Transcript'], ...(watching ? [['notes', 'Notes']] : [])]
   const open = tabs.some(x => x[0] === tab) ? tab : 'source'
   const show = (n) => { const c = s.citations.find(c => c.n === n); if (c) { setCite(c); setTurn(0); setTab('source') } }
@@ -106,6 +113,12 @@ export default function Study({ slug, at }) {
   const quiz = s.quiz.length > 0 && <section className="cta"><h2>Check what stuck</h2>
     <p>{plural(s.quiz.length, 'question')} on this page. Missed ones come back sooner.</p>
     <button className="main" onClick={() => go(`/review/${slug}`)}>Start the quiz</button></section>
+  const looking = find.busy ? find.job.step : more.data?.looking, found = more.data?.items
+  const reads = <div className="further">{found?.length > 0 && <ArticleList items={found} />}
+    {looking ? <p role="status" className="building">{looking}…</p> : <>{found && !found.length && <p>No article was found that really teaches these topics.</p>}
+      {!found && <p>Find good articles about the ideas in this talk. It takes a minute or two and uses your Claude plan.</p>}
+      <button onClick={() => find.run(`/videos/${video}/articles`)}>{found ? 'Look again' : 'Find articles'}</button></>}
+    {find.job?.state === 'failed' && <p className="bad" role="alert">{find.job.step}</p>}</div>
   const notes = <Note key={slug} kind="study" slug={slug} initial={note.current ?? s.note} onText={t => { note.current = t }} placeholder="What would you tell a colleague about this?" />
 
   return <div className={watching ? 'study watching' : 'study'} onClick={e => { const b = e.target.closest('button.cite'); if (b) show(+b.dataset.n) }}>
@@ -147,7 +160,7 @@ export default function Study({ slug, at }) {
       {!watching && <>
         <div className="summary prose" dangerouslySetInnerHTML={html(s.summary)} />
         {s.sections.map((x, i) => <section key={x.start} id={`s${i}`}><h2>{x.title}</h2>{tags(x)}{body[i]}{ticker(i)}</section>)}
-        {quiz}{notes}</>}
+        <section><h2>Articles to read next</h2>{reads}</section>{quiz}{notes}</>}
     </main>
     <aside ref={side} onWheel={() => { touched.current = Date.now() }} onTouchMove={() => { touched.current = Date.now() }}>
       <div className="tabs" role="tablist">{tabs.map(([k, label]) =>
@@ -158,6 +171,7 @@ export default function Study({ slug, at }) {
         {shown === s.sections.length - 1 && quiz}</div>}
       {open === 'topics' && <><Bar thick done={read.length} of={s.sections.length} /><ol className="sources topics">{s.sections.map((x, i) => <li key={x.start}>
         <button aria-current={i === current || undefined} onClick={() => seek(x.start)}><span>{clock(x.start)}</span><b>{x.title}</b>{read.includes(i) && <i aria-label="understood">✓</i>}</button></li>)}</ol></>}
+      {open === 'more' && reads}
       {watching && <div hidden={open !== 'notes'}>{notes}</div>}
       {open === 'source' && (cite?.book ? <>
         <div className="src"><span className="cite still">{cite.n}</span><div><a href={`#/book/${cite.book}/${page}`}>{cite.title}</a><small>{cite.why}</small></div>
