@@ -109,7 +109,7 @@ h1 .dot { width: 18px; height: 18px; margin-right: 14px; vertical-align: 4px }
 .tiles small { display: flex; justify-content: space-between; font-size: 13px; color: var(--soft); margin-top: 6px }
 .tiles img { width: 100%; aspect-ratio: 16/9; object-fit: cover; background: var(--line); margin-bottom: 12px; border-radius: 8px }
 .tiles em { font-style: normal; font-weight: 700; background: var(--tint); color: var(--ink); padding: 1px 6px; margin-left: 8px }
-.tile { position: relative; display: flex }
+.tile { position: relative; display: flex; flex-direction: column }
 .tile > a { flex: 1 }
 .tile .more { position: absolute; top: 24px; right: 24px }
 .more { position: relative; flex: none }
@@ -477,6 +477,14 @@ h1 .dot { width: 18px; height: 18px; margin-right: 14px; vertical-align: 4px }
 .lab .log { max-height: 230px; overflow: auto; font-size: 13px }
 .lab figcaption { padding: 12px 14px; border-top: 1px solid var(--line) }
 
+.standing { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 }
+.standing span { color: var(--soft); font-size: 13.5px; font-weight: 600; margin-right: 4px }
+.standing button { min-height: 30px; padding: 3px 10px; font-size: 13px; font-weight: 500; background: var(--panel) }
+.standing em { font-style: normal; font-size: 13.5px }
+.shelf .standing span { display: none }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 8px 32px }
+.write h3 small { font: 14px 'Archivo Variable', sans-serif; color: var(--soft) }
+.write .scroll { max-height: 460px; overflow: auto }
 .pair { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
 .quiz-me { margin-top: 18px }
 .quiz-me > div:first-child { flex: 1 1 240px }

@@ -41,7 +41,8 @@ function Filters({ only, setOnly, now, setNow, path }) {
   return <div className="review-top">
     <div className="chips" role="group" aria-label="Source">{[['', 'Everything', total], ...Object.entries(KIND).map(([k, name]) => [k, name, data?.due[k] || 0])].map(([k, name, n]) =>
       <button key={k} aria-pressed={only === k} onClick={() => setOnly(k)}>{name} <small>{data && num(n)}</small></button>)}</div>
-    <label className="check"><input type="checkbox" checked={now} onChange={e => setNow(e.target.checked)} /> Only what I used in the last two weeks</label>
+    <label className="check"><input type="checkbox" checked={now} onChange={e => setNow(e.target.checked)} /> Only what I am reading, watching or studying now</label>
+    {data?.paused > 0 && <p className="meta small">{plural(data.paused, 'question')} waiting, because you set {data.paused === 1 ? 'its' : 'their'} source aside.</p>}
   </div>
 }
 

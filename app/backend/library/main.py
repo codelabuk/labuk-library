@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import articles, commits, indexer, lake, links, progress, quiz, repos, search, semantic, studies, timeline, videos
+from . import articles, commits, indexer, lake, links, progress, quiz, repos, search, semantic, status, studies, timeline, videos
 from .config import COVERS, RESOURCES, ROOT, UI
 from .db import connect, init, log_event, rows
 
@@ -124,6 +124,13 @@ class LinkIn(BaseModel):
 
 class QueryIn(BaseModel):
     sql: str
+    compare: bool = False
+
+
+class StatusIn(BaseModel):
+    kind: Literal["book", "video", "repo"]
+    ref: str
+    state: Literal["none", "reading", "done"]
 
 
 def found(x, what):
@@ -150,23 +157,26 @@ def brief(s):
 def home():
     with connect() as con:
         cards = quiz.every(con)
-        due = sum(r["id"] in cards for r in rows(con, "select id from cards where due<=?", time.time()))
+        rest, known = status.paused(con, cards), status.every(con)
+        due = sum(r["id"] in cards and r["id"] not in rest for r in rows(con, "select id from cards where due<=?", time.time()))
         n = con.execute("select count(*), sum(page_count) from books").fetchone()
         return {"books": n[0], "pages": n[1] or 0, "archived": len(list(studies.ARCHIVE.glob("*.md"))),
                 "videos": con.execute("select count(*) from videos where hidden is null").fetchone()[0],
                 "articles": con.execute("select count(*) from links where state is not 'hidden'").fetchone()[0],
-                "studies": [brief(s) | {"read": len(studies.understood(con, s))} for s in studies.all_studies()],
-                "shelves": rows(con, """select shelf, count(*) books, count(opened) opened, group_concat(title, '; ') titles
-                    from (select * from books order by words desc) group by shelf order by shelf"""),
+                "studies": [brief(s) | {"read": len(studies.understood(con, s)), "state": status.of(known, "video", s["video"])} for s in studies.all_studies()],
+                "shelves": rows(con, """select shelf, count(*) books, count(case when state='reading' then 1 end) reading, count(case when state='done' then 1 end) done, group_concat(title, '; ') titles
+                    from (select * from books left join states on kind='book' and ref=sha order by words desc) group by shelf order by shelf"""),
                 "bookmarks": rows(con, """select b.id, b.title, m.page, m.label from bookmarks m join books b on b.sha=m.sha
                     order by m.added desc limit 9"""), "due": due, "cards": len(cards),
-                "reading": rows(con, "select id,title,shelf,page_count,last_page from books where opened is not null order by opened desc limit 6")}
+                "reading": rows(con, """select id,title,shelf,page_count,last_page,state from books join states on kind='book' and ref=sha
+                    and state='reading' order by opened desc limit 12""")}
 
 
 @app.get("/api/books")
 def books():
     with connect() as con:
-        return rows(con, "select id,title,shelf,page_count,last_page,opened from books order by shelf,title")
+        return rows(con, """select id,title,shelf,page_count,last_page,coalesce(state,'none') state from books
+            left join states on kind='book' and ref=sha order by shelf,title""")
 
 
 @app.get("/api/indexing")
@@ -211,7 +221,8 @@ def book(book_id: int):
     with connect() as con:
         b = found(rows(con, "select id,path,title,shelf,page_count,last_page,toc,sha from books where id=?", book_id), "Book")[0]
         b["chapters"] = rows(con, "select level,title,page from chapters where book_id=? order by n", book_id)
-        b["bookmarks"] = rows(con, "select page,label from bookmarks where sha=? order by page", b.pop("sha"))
+        b["bookmarks"] = rows(con, "select page,label from bookmarks where sha=? order by page", b["sha"])
+        b["state"] = status.of(status.every(con), "book", b.pop("sha"))
     b["cited_in"] = [{"slug": s["slug"], "title": s["title"], "pages": sorted({c["page"] for c in s["citations"] if c["path"] == b["path"]})}
                      for s in studies.all_studies() if any(c["path"] == b["path"] for c in s["citations"])]
     return b
@@ -290,10 +301,12 @@ def video_list():
     with connect() as con:
         out = rows(con, """select id,title,channel,duration,shelf,source,status,error,hidden from videos
             where hidden is null or hidden<>'deleted' order by added desc, rowid""")
+        known = status.every(con)
     for v in out:
         s = done.get(v["id"])
         v["study"] = s["slug"] if s else None
         v["writer"] = s["writer"] if s else None
+        v["state"] = status.of(known, "video", v["id"], bool(s))
     return sorted(out, key=lambda v: v["study"] is None)
 
 
@@ -344,6 +357,8 @@ def build(vid: str, body: BuildIn):
 
     def task(report):
         out = videos.build(vid, body.writer, report, body.replace)
+        with connect() as con:
+            status.resume(con, "video", vid)
         if body.writer == "claude" and not out["warning"]:
             find_articles(vid)  # tasks of their own, so the page can be read meanwhile
             sort_questions()
@@ -390,7 +405,9 @@ def enqueue(key, task, failed=lambda text: None):
 
 @app.get("/api/repos")
 def repo_list():
-    return repos.listing()
+    with connect() as con:
+        known = status.every(con)
+    return [r | {"state": status.of(known, "repo", r["id"])} for r in repos.listing()]
 
 
 @app.post("/api/repos")
@@ -412,7 +429,9 @@ def repo_key(owner, name):
 def repo(owner: str, name: str):
     d = found(repos.detail(f"{owner}/{name}"), "Repository")
     job = busy_with("repo:" + d["id"])
-    return d | {"working": job["step"] if job else None, "reports": commits.listing(d["id"])}
+    with connect() as con:
+        state = status.of(status.every(con), "repo", d["id"])
+    return d | {"state": state, "working": job["step"] if job else None, "reports": commits.listing(d["id"])}
 
 
 @app.post("/api/repos/{owner}/{name}/analyse")
@@ -522,6 +541,7 @@ def study(slug: str):
         v = con.execute("select duration from videos where id=?", (s["video"],)).fetchone()
         s["duration"] = v["duration"] if v else None
         s["read"] = studies.understood(con, s)
+        s["state"] = status.of(status.every(con), "video", s["video"])
     s["note"] = studies.my_note("study", slug)
     s["concept_names"] = {search.slugify(c): c for c in search.CONCEPTS}
     return s
@@ -643,6 +663,24 @@ def article_state(body: LinkIn):
     return {"ok": True}
 
 
+@app.put("/api/status")
+def set_status(body: StatusIn):
+    """Start, finish or set aside a book (by id), a video or a repository."""
+    with connect() as con:
+        if body.kind == "book":
+            b = found(con.execute("select sha, title from books where id=?", (int(body.ref) if body.ref.isdigit() else 0,)).fetchone(), "Book")
+            ref, title, to = b["sha"], b["title"], f"#/book/{body.ref}"
+        elif body.kind == "video":
+            v = found(con.execute("select title from videos where id=?", (body.ref,)).fetchone(), "Video")
+            page = next((s["slug"] for s in studies.all_studies() if s["video"] == body.ref), None)
+            ref, title, to = body.ref, v["title"], f"#/study/{page}" if page else f"https://www.youtube.com/watch?v={body.ref}"
+        else:
+            ref = title = found(repos.load(body.ref), "Repository")["id"]
+            to = f"#/repos/{ref}"
+        status.put(con, body.kind, ref, body.state, title, to)
+    return {"ok": True}
+
+
 @app.get("/api/books/{book_id}/related")
 def related(book_id: int, page: int = 1):
     out = found(links.related(book_id, page), "Book")
@@ -682,7 +720,9 @@ def try_query(body: QueryIn):
     if not 8 <= len(body.sql) <= 4000:
         raise HTTPException(422, "Write a SELECT query of up to 4,000 characters.")
     try:
-        return progress.query(body.sql)
+        return progress.query(body.sql, body.compare)
+    except lake.Trouble as e:
+        raise HTTPException(503, f"labukDB is not available: {e}")
     except ValueError as e:
         raise HTTPException(422, str(e))
 

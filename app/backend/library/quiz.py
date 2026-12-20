@@ -7,7 +7,7 @@ import re
 import time
 import urllib.parse
 
-from . import articles, commits, links, repos, search, studies
+from . import articles, commits, links, repos, search, status, studies
 from .claude import ask_json
 from .db import connect, log_event, rows
 
@@ -73,18 +73,16 @@ def home(kind, ref, books):
 
 
 def current(con):
-    """What the person is in the middle of: books, articles, repositories and videos touched in the last two weeks."""
-    since = time.time() - 14 * 86400
-    books = {r[0] for r in con.execute("select sha from books where opened>?", (since,))}
-    links_ = {r[0] for r in con.execute("select url from links where state_at>? and state in ('read','saved')", (since,))}
-    work = {r[0].lower() for r in con.execute("select repo from reports where at>?", (since,))} | \
-           {r["id"].lower() for r in con.execute("select id, data from repos") if (json.loads(r["data"]).get("at") or 0) > since}
-    seen = {r[0] for r in con.execute("select distinct ref from events where kind in ('section_read','study_built') and ts>?", (since,))}
+    """Whether a question is about something in progress: a book being read, an open study or repository, or an article you kept."""
+    known = status.every(con)
+    kept = {r[0] for r in con.execute("select url from links where state in ('read','saved')")}
+    video = {s["slug"]: s["video"] for s in studies.all_studies()}
 
     def holds(c):
-        if c["kind"] == "book":
-            return c["ref"].rpartition(":")[0] in books
-        return {"article": c["ref"] in links_, "repo": c["ref"].partition("#")[0].lower() in work, "video": c["ref"] in seen}[c["kind"]]
+        if c["kind"] == "article":
+            return c["ref"] in kept
+        ref = {"book": c["ref"].rpartition(":")[0], "repo": c["ref"].partition("#")[0], "video": video.get(c["ref"], "")}[c["kind"]]
+        return status.of(known, c["kind"], ref) == "reading"
     return holds
 
 
@@ -93,17 +91,17 @@ def review(kind="", ref="", now_only=False):
     with connect() as con:
         cards, now = every(con), time.time()
         state = {r["id"]: r for r in rows(con, "select * from cards order by due") if r["id"] in cards}
-        mine = current(con)
-        wide = [i for i in state if not now_only or mine(cards[i])]
+        mine, rest = current(con), status.paused(con, cards)
+        wide = [i for i in state if i not in rest and (not now_only or mine(cards[i]))]
         pick = [i for i in (state if ref else wide) if (cards[i]["ref"] == ref if ref else state[i]["due"] <= now and kind in ("", cards[i]["kind"]))]
         count = {}
         for i in wide:
             if state[i]["due"] <= now:
                 count[cards[i]["kind"]] = count.get(cards[i]["kind"], 0) + 1
-        later = sorted(r["due"] for r in state.values() if r["due"] > now)
+        later = sorted(r["due"] for i, r in state.items() if r["due"] > now and i not in rest)
         # The answer stays on the server until the person has answered.
         return {"cards": [{k: cards[i][k] for k in ("id", "kind", "ref", "title", "to", "q", "options")} | {"reps": state[i]["reps"]} for i in pick],
-                "next": later[0] if later else None, "total": len(cards), "due": count}
+                "next": later[0] if later else None, "total": len(cards), "due": count, "paused": len(rest)}
 
 
 def schedule(con, card, score):

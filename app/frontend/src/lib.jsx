@@ -104,6 +104,18 @@ export function Manage({ video, title, page, build, busy, done }) {
   </details>
 }
 
+const DOING = { book: 'Reading', video: 'Watching', repo: 'Studying' }
+/** Where you are with one thing, and the buttons that change it. `of` is a book's id, a video's id or a repository's name. */
+export function Standing({ kind, of, state, done }) {
+  const [busy, setBusy] = useState(false), [fail, setFail] = useState('')
+  const set = (s) => { setBusy(true); api('/status', 'PUT', { kind, ref: String(of), state: s }).then(() => { setFail(''); done(s) }, e => setFail(e.message)).finally(() => setBusy(false)) }
+  return <div className="standing"><span>{state === 'done' ? '✓ Finished' : state === 'reading' ? DOING[kind] : 'Not started'}</span>
+    {state !== 'reading' && <button disabled={busy} onClick={() => set('reading')}>{state === 'done' ? 'Do it again' : 'Start'}</button>}
+    {state !== 'done' && <button disabled={busy} onClick={() => set('done')}>Mark finished</button>}
+    {state === 'reading' && <button disabled={busy} onClick={() => set('none')} title="Takes it off your current list. Your place, notes and bookmarks stay, and its questions wait.">Not now</button>}
+    {fail && <em className="bad" role="alert">{fail}</em>}</div>
+}
+
 export const Status = ({ error, children = 'Loading…' }) =>
   <p className={error ? 'status bad' : 'status'} role="status">{error || children}</p>
 

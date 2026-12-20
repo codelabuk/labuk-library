@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, go, html, Pick, plural, Snippet, Status, useApi } from './lib'
+import { api, go, html, Pick, plural, Snippet, Standing, Status, useApi } from './lib'
 import { Commits, Finds, gh, Map_, Past, Refs, Report } from './Commits'
 import PdfPage from './Pdf'
 import { useJob } from './Study'
@@ -26,11 +26,13 @@ export function Repos() {
         {job && job.state !== 'done' && <p role="status" className={job.state === 'failed' ? 'bad' : ''}>{job.step}{busy && '…'}</p>}
         {bad && <p className="bad" role="alert">{bad}</p>}
       </form></div></section>
-    <div className="page"><h2>Your repositories <span>{data.length}</span></h2>
-      {data.length ? <div className="tiles">{data.map(r => <a key={r.id} href={`#/repos/${r.id}`}><b>{r.id}</b>
+    <div className="page">{[['reading', 'In progress'], ['done', 'Finished'], ['none', 'Not started']].map(([k, name]) => [name, data.filter(r => r.state === k)]).filter(([, list]) => list.length).map(([name, list]) => <section key={name}>
+      <h2>{name} <span>{list.length}</span></h2>
+      <div className="tiles">{list.map(r => <div className="tile" key={r.id}><a href={`#/repos/${r.id}`}><b>{r.id}</b>
         <p className="three">{r.about || r.error || 'Not analysed yet.'}</p>
-        <small><span>{(r.languages || []).slice(0, 2).join(', ')}</span><span>{r.sha ? `${plural(r.topics, 'topic')}, ${r.papers + r.books} to read` : ''}{r.findings != null && `, ${plural(r.findings, 'finding')}`}</span></small></a>)}</div>
-        : <p>None yet. Try a project you use at work, or one from a company you want to join.</p>}</div>
+        <small><span>{(r.languages || []).slice(0, 2).join(', ')}</span><span>{r.sha ? `${plural(r.topics, 'topic')}, ${r.papers + r.books} to read` : ''}{r.findings != null && `, ${plural(r.findings, 'finding')}`}</span></small></a>
+        <Standing kind="repo" of={r.id} state={r.state} done={reload} /></div>)}</div></section>)}
+      {!data.length && <p>None yet. Try a project you use at work, or one from a company you want to join.</p>}</div>
   </main>
 }
 
@@ -63,6 +65,7 @@ export function Repo({ id, first, item }) {
         <h1>{d.id}</h1>
         <p className="meta"><a href={`https://github.com/${d.id}`} target="_blank" rel="noreferrer">Open on GitHub</a>
           {d.sha && `, ${d.languages.join(', ')}, ${plural(d.commits, 'commit')} read since ${d.since}`}</p>
+        {d.sha && <Standing kind="repo" of={d.id} state={d.state} done={reload} />}
         {busy && <Watch step={step} own={work.busy} reload={reload} />}
         {work.job?.state === 'failed' && <p className="bad" role="alert">{work.job.step}</p>}{bad && <p className="bad" role="alert">{bad}</p>}
         {!d.sha && !busy && <p className="bad">{d.error || 'This repository has not been analysed yet.'}</p>}

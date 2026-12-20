@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { api, Bar, Dot, hue, num, Pick, plural, Status, useApi } from './lib'
 import { useJob } from './Study'
 
-const KINDS = { section_read: 'Topic understood', quiz_answer: 'Question answered', book_read: 'Book opened', study_built: 'Study page built', article_read: 'Article read', quiz_made: 'Questions written' }
+const KINDS = { section_read: 'Topic understood', quiz_answer: 'Question answered', book_read: 'Book opened', study_built: 'Study page built', article_read: 'Article read', quiz_made: 'Questions written', finished: 'Finished' }
+const THINGS = { book: 'Books and papers', video: 'Videos', repo: 'Repos', article: 'Articles' }
 const pct = (x) => `${Math.round(x * 100)}%`
 const day = (s) => new Date(s + 'T12:00').toLocaleDateString([], { day: 'numeric', month: 'short' })
 const when = (s) => new Date(s * 1000).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
@@ -25,6 +26,10 @@ export function Progress() {
       <div><dt>Days with study</dt><dd>{week.days}<em> of 7</em></dd></div>
       <div><dt>Concepts started</dt><dd>{started}<em> of {all}</em></dd>{p.new > 0 && <small>{p.new} new in seven days</small>}</div></dl>
     <Weeks list={p.weeks} />
+
+    <h2>Finished</h2>
+    <dl className="kinds">{Object.entries(THINGS).map(([k, name]) => <div key={k}><dt>{name}</dt><dd>{num(p.done[k])}</dd></div>)}</dl>
+    {p.finished.length > 0 && <details className="unfold"><summary>What you finished</summary>{p.finished.map(x => <a className="line" key={x.to} href={x.to} {...(x.to.startsWith('http') && { target: '_blank', rel: 'noreferrer' })}><b>{x.title}</b><span>{when(x.at)}</span></a>)}</details>}
 
     <h2>Weak spots <span>from your latest answer to each question</span></h2>
     {p.unsorted > 0 && <div className="draft"><p>{sort.busy ? sort.job.step + '…' : `${plural(p.unsorted, 'question')} not linked to a concept yet, so those answers do not count here.`}
@@ -96,16 +101,27 @@ const Asked = ({ list }) => <ul className="issues">{list.map(q => <li key={q.nam
 
 function Query({ names, done }) {
   const [sql, setSql] = useState('SELECT grp, COUNT(slug) AS concepts, SUM(pages) AS pages FROM concepts GROUP BY grp ORDER BY grp')
-  const [r, setR] = useState(null), [busy, setBusy] = useState(false), [fail, setFail] = useState('')
-  const ask = (e) => {
-    e.preventDefault(); setBusy(true); setFail(''); setR(null)
-    api('/progress/query', 'POST', { sql }).then(x => { setR(x); if (x.what && !x.sqlite) done() }, x => setFail(x.message)).finally(() => setBusy(false))
+  const [r, setR] = useState(null), [busy, setBusy] = useState(''), [fail, setFail] = useState('')
+  const ask = (compare) => {
+    setBusy(compare ? 'both' : 'one'); setFail(''); setR(null)
+    api('/progress/query', 'POST', { sql, compare }).then(x => { setR(x); if (compare && !x.same) done() }, x => setFail(x.message)).finally(() => setBusy(''))
   }
-  const cols = r?.rows[0] ? Object.keys(r.rows[0]) : []
-  return <form onSubmit={ask} className="write"><p>Tables: {names.join(', ')}. Only SELECT works here.</p>
-    <textarea className="sql" aria-label="SQL" spellCheck={false} value={sql} onChange={e => setSql(e.target.value)} /><p><button className="main" disabled={busy}>{busy ? 'Running…' : 'Run on labukDB'}</button></p>
+  const said = r?.sqlite && (r.same ? ['is-right', '✓ Both gave the same answer.'] : r.sqlite.error ? ['', r.labukdb.error ? 'Both refused it, so the query probably has a mistake.' : 'SQLite could not run this one, so there is nothing to compare with.']
+    : ['is-wrong', r.labukdb.error ? '✗ SQLite can run this and labukDB cannot. Added to the issues below.' : '✗ The answers differ. Added to the issues below.'])
+  return <form onSubmit={e => { e.preventDefault(); ask(false) }} className="write"><p>Tables: {names.join(', ')}. Only SELECT works here.</p>
+    <textarea className="sql" aria-label="SQL" spellCheck={false} value={sql} onChange={e => setSql(e.target.value)} />
+    <p className="pair"><button className="main" disabled={!!busy}>{busy === 'one' ? 'Running…' : 'Run on labukDB'}</button>
+      <button type="button" disabled={!!busy} onClick={() => ask(true)}>{busy === 'both' ? 'Running both…' : 'Compare with SQLite'}</button></p>
     {fail && <p className="bad" role="alert">{fail}</p>}
-    {r && <><p role="status" className={r.what ? 'bad' : ''}>{r.what || `${plural(r.total, 'row')} in ${r.ms} ms.`}{r.same && ' SQLite gives the same answer.'}{r.sqlite && ` SQLite could not run it: ${r.sqlite}`}{r.from === 'SQLite' && ' This is the answer from SQLite.'}</p>
-      {cols.length > 0 && <div className="scroll prose"><table><thead><tr>{cols.map(c => <th key={c}>{c}</th>)}</tr></thead>
-        <tbody>{r.rows.map((x, i) => <tr key={i}>{cols.map(c => <td key={c}>{x[c] == null ? '–' : String(x[c])}</td>)}</tr>)}</tbody></table></div>}</>}</form>
+    {said && <p role="status"><b className={said[0]}>{said[1]}</b></p>}
+    {r && <div className={r.sqlite ? 'two' : ''}><Answer name="labukDB" a={r.labukdb} />{r.sqlite && <Answer name="SQLite" a={r.sqlite} />}</div>}</form>
+}
+
+function Answer({ name, a }) {
+  const cols = a.rows[0] ? Object.keys(a.rows[0]) : []
+  return <section aria-label={`Answer from ${name}`}><h3>{name} <small>{a.error ? 'no answer' : `${plural(a.total, 'row')} in ${a.ms} ms`}</small></h3>
+    {a.error && <p className="bad">{a.error}</p>}{!a.error && !a.total && <p>No rows matched.</p>}
+    {cols.length > 0 && <div className="scroll prose"><table><thead><tr>{cols.map(c => <th key={c}>{c}</th>)}</tr></thead>
+      <tbody>{a.rows.map((x, i) => <tr key={i}>{cols.map(c => <td key={c}>{x[c] == null ? '–' : String(x[c])}</td>)}</tr>)}</tbody></table></div>}
+    {a.total > a.rows.length && <p className="meta small">Showing the first {a.rows.length}.</p>}</section>
 }

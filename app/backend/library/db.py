@@ -37,6 +37,8 @@ create table if not exists links(url text primary key, title text, site text, su
   source text, ref text, added real, state text, state_at real);
 -- Questions made from a book chapter, an article or a repository. The ones about videos stay in their study pages.
 create table if not exists quiz(id text primary key, kind text, ref text, title text, data text, at real);
+-- Where the person is with a book (by sha), a video or a repository: none (set aside), reading or done.
+create table if not exists states(kind text, ref text, state text, at real, primary key(kind, ref)) without rowid;
 create table if not exists card_concepts(id text primary key, slug text);
 create table if not exists reading(sha text, page int, day text, at real, primary key(sha, page, day)) without rowid;
 create table if not exists page_concepts(slug text, book_id int, page int, primary key(slug, book_id, page)) without rowid;
@@ -63,6 +65,7 @@ def connect():
 def init():
     with connect() as con:
         con.execute("pragma journal_mode=wal")
+        first = not con.execute("select 1 from sqlite_master where name='states'").fetchone()
         con.executescript(SCHEMA)
         if "toc" not in {r["name"] for r in con.execute("pragma table_info(books)")}:
             con.execute("alter table books add column toc text")  # where the chapter list came from
@@ -70,6 +73,9 @@ def init():
             con.execute("alter table books add column vec text")  # the model that embedded it
         if "hidden" not in {r["name"] for r in con.execute("pragma table_info(videos)")}:
             con.execute("alter table videos add column hidden text")  # null, 'archived' or 'deleted'
+        if first:  # until now, opening a book was enough to call it read
+            con.execute("insert or ignore into states select 'book', sha, 'reading', opened from books where opened is not null and last_page>1")
+            con.execute("delete from reading where at in (select ts from events where kind='book_read')")
 
 
 def rows(con, sql, *args):

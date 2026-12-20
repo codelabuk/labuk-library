@@ -4,7 +4,7 @@ import hashlib
 import time
 from datetime import date, timedelta
 
-from . import lake, quiz, search, studies
+from . import lake, quiz, search, status, studies
 from .db import connect, rows
 
 # name, the parts of labukDB it uses, SQL
@@ -58,6 +58,7 @@ def log_page(book_id, page):
         if not b or not 1 <= page <= b["page_count"]:
             return False
         con.execute("insert or ignore into reading values(?,?,?,?)", (b["sha"], page, date.today().isoformat(), time.time()))
+        status.page_read(con, b["sha"])
     return True
 
 
@@ -77,10 +78,6 @@ def map_pages(con):
 def gather(con):
     """The rows of every learning table, as they should be now."""
     map_pages(con)
-    # Days from before pages were logged: the page a book was opened at.
-    con.execute("""insert or ignore into reading select b.sha, cast(e.value as integer), strftime('%Y-%m-%d', e.ts, 'unixepoch', 'localtime'), e.ts
-        from events e join books b on b.id=cast(e.ref as integer) where e.kind='book_read' and e.value>=1 and e.value<=b.page_count""")
-    con.commit()
     cards = quiz.every(con)
     topics = quiz.concepts(con, cards)
     out = {
@@ -196,12 +193,14 @@ def page(con, data, cards, topics, got, before):
         weeks.append({"week": first.isoformat(), "pages": sum(d["pages"] for d in inside), "answers": sum(d["answers"] for d in inside),
                       "correct": sum(d["correct"] for d in inside), "days": sum(1 for d in inside if d["pages"] or d["answers"])})
     due = con.execute("select id from cards where due<=?", (time.time(),)).fetchall()
-    due = sum(r[0] in cards for r in due)
+    rest = status.paused(con, cards)
+    due = sum(r[0] in cards and r[0] not in rest for r in due)
+    finished = status.finished(con)
     recent = rows(con, "select id, ts, kind, ref, title, value from events order by id desc limit 8")
     for r in recent:
         r["to"] = place(r, cards)
     return {"weak": [w for w in weak if w["score"] < WEAK], "strong": [w for w in reversed(weak) if w["score"] >= WEAK], "groups": groups, "weeks": weeks,
-            "due": due, "cards": len(cards), "unsorted": sum(i not in topics for i in cards),
+            "due": due, "cards": len(cards), "paused": len(rest), "finished": finished[:30], "done": {k: sum(x["kind"] == k for x in finished) for k in ("book", "video", "repo", "article")}, "unsorted": sum(i not in topics for i in cards),
             "pages": int(got["days"][-1]["total"]) if got["days"] else 0, "since": "week" if before else None,
             "new": sum(m["touched"] and not (before.get(m["slug"]) or {}).get("touched") for m in data["mastery"]) if before else None,
             "kinds": [k for k in got["kinds"] if k["kind"]], "recent": recent, "next": suggest(con, weak, groups, due)}
@@ -210,7 +209,7 @@ def page(con, data, cards, topics, got, before):
 def place(r, cards):
     if r["kind"] == "quiz_answer" and r["ref"] in cards:
         return cards[r["ref"]]["to"]
-    return {"book_read": f"#/book/{r['ref']}/{int(r['value'] or 1)}", "study_built": f"#/study/{r['ref']}", "section_read": f"#/study/{r['ref']}",
+    return {"book_read": f"#/book/{r['ref']}/{int(r['value'] or 1)}", "study_built": f"#/study/{r['ref']}", "section_read": f"#/study/{r['ref']}", "finished": r["ref"],
             "article_read": r["ref"] if str(r["ref"]).startswith("http") else None}.get(r["kind"])
 
 
@@ -221,7 +220,7 @@ def suggest(con, weak, groups, due):
         out.append({"do": f"Answer {due} question{'s' if due > 1 else ''}", "why": "They are due today. Recalling an answer just before you forget it is what makes it stay.", "to": "#/review"})
     for w in [w for w in weak if w["score"] < WEAK][:2]:
         out.append({"do": f"Go back to {w['name']}", "why": f"{round(w['score'] * 100)}% right in your latest answers. Read the best pages on it, then try again.", "to": f"#/concept/{w['slug']}"})
-    b = rows(con, "select id, title, last_page, page_count from books where opened is not null order by opened desc limit 1")
+    b = rows(con, "select id, title, last_page, page_count from books join states on kind='book' and ref=sha and state='reading' order by opened desc limit 1")
     if b and b[0]["last_page"] < b[0]["page_count"]:
         out.append({"do": f"Continue {b[0]['title']}", "why": f"You are at page {b[0]['last_page']} of {b[0]['page_count']}.", "to": f"#/book/{b[0]['id']}/{b[0]['last_page']}"})
     for g in groups:  # in the order of the concept list, which starts with what a data engineer is asked most
@@ -246,10 +245,11 @@ def check():
         return {"questions": out, "leaked": leaked}
 
 
-def query(sql):
+def query(sql, compare):
     with connect() as con:
-        gather(con)
-        return lake.free_query(con, sql)
+        if compare:
+            gather(con)
+        return lake.free_query(con, sql, compare)
 
 
 def clear_issue(key):

@@ -23,6 +23,8 @@ citations, quizzes and notes. Everything runs on this computer at http://127.0.0
 - Articles (`articles.py`) come from Hacker News search and from Claude's suggestions. Each page is opened before it can be chosen.
 - The reading list (`links.py`) is filled from `vault-data.js` of Engineering Vault, from articles found for videos, repos and chapters, and
   from links you add. "Related" in the reader matches titles on this computer; only "Find articles on the web" uses Claude.
+- Every book, video and repo is not started, in progress or finished (`status.py`). You set it; a book also joins Keep reading by itself
+  after three pages stayed open for eight seconds. "Not now" keeps your place and notes, and holds back its questions.
 - Questions (`quiz.py`) about books, articles and repos are in `data/library.db`; those about videos are in their study page. One that cannot
   quote its source is dropped.
 - Progress (`progress.py`, `lake.py`) keeps seven Delta tables in `data/lake/` through labukDB. "Test labukDB" runs harder SQL on your data

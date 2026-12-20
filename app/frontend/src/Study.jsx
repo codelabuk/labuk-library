@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api, Bar, clock, go, html, Manage, Note, Pick, plural, Status, useApi, useKept } from './lib'
+import { api, Bar, clock, go, html, Manage, Note, Pick, plural, Standing, Status, useApi, useKept } from './lib'
 import { ArticleList } from './Commits'
 import PdfPage from './Pdf'
 import DeltaLab from './Lab'
@@ -129,6 +129,7 @@ export default function Study({ slug, at }) {
           <Manage video={s.video} title={s.title} page busy={busy} build={w => start(s.video, w, true)} done={() => go('/')} /></div>
         <h1>{s.title}</h1>
         <p className="meta">{[s.channel, s.duration && clock(s.duration), plural(s.citations.length, 'citation'), plural(new Set(s.citations.map(c => c.path)).size, 'book')].filter(Boolean).join(', ')}</p>
+        <Standing kind="video" of={s.video} state={s.state} done={(x) => x === 'reading' ? reload() : go('/')} />
         {s.writer === 'draft' && <div className="draft"><p><b>Draft.</b> Transcript extracts beside your closest book pages. Nothing has been explained yet.</p>
           <button className="main" disabled={busy} onClick={() => start(s.video, 'claude')}>Write with Claude</button></div>}
         {busy && <p role="status" className="building">{job.step}… You can keep going; the new page appears here when it is ready.</p>}

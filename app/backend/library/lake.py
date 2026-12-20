@@ -283,32 +283,32 @@ def mirror(con, name, items):
     con.executemany(f"insert into temp.{name} values({','.join('?' * len(names))})", [[r[n] for n in names] for r in items])
 
 
-def free_query(con, sql):
-    """A question typed by the person, put to both engines."""
+def free_query(con, sql, compare):
+    """A question typed by the person. labukDB answers it alone, or SQLite does too so the two can be compared."""
     sql = sql.strip().rstrip(";")
     if not re.match(r"(?i)(select|with)\b", sql):
         raise ValueError("Only SELECT queries can be run here.")
+
+    def answer(run):
+        t, items, trouble = time.perf_counter(), None, ""
+        try:
+            items = run()
+        except Exception as e:
+            trouble = str(e)
+        return items, {"rows": (items or [])[:200], "total": len(items or []), "ms": round((time.perf_counter() - t) * 1000, 1), "error": trouble}
+
+    with _lock:
+        c = client()  # started first, so its time is only the query's
+        mine, left = answer(lambda: ask(c, sql))
+    if not compare:
+        return {"labukdb": left}
     con.execute("pragma query_only=1")
     stop = time.monotonic() + 10
     con.set_progress_handler(lambda: time.monotonic() > stop, 100_000)
-    try:
-        truth, wrong = rows(con, sql), ""
-    except Exception as e:
-        truth, wrong = None, str(e)
+    truth, right = answer(lambda: rows(con, sql))
     con.set_progress_handler(None, 0)
     con.execute("pragma query_only=0")
-    t, mine, what = time.perf_counter(), None, ""
-    with _lock:
-        try:
-            mine = ask(client(), sql)
-        except Trouble as e:
-            what = str(e)
-    ms = round((time.perf_counter() - t) * 1000)
-    ordered = "order by" in sql.lower().rsplit(")", 1)[-1]
-    if truth is not None and mine is not None and not same(mine, truth, ordered):
-        what = f"Different answers: {len(mine)} rows from labukDB, {len(truth)} from SQLite"
-    if what and truth is not None:  # a query both refuse is simply a mistake in the query
-        note(con, "Your query", sql, what, mine, truth)
-    shown = mine if mine is not None else truth
-    return {"rows": (shown or [])[:200], "total": len(shown or []), "from": "labukDB" if mine is not None else "SQLite" if truth is not None else None,
-            "ms": ms, "what": what, "sqlite": wrong, "same": None if truth is None or mine is None else not what}
+    equal = mine is not None and truth is not None and same(mine, truth, "order by" in sql.lower().rsplit(")", 1)[-1])
+    if truth is not None and not equal:  # a query both refuse is simply a mistake in the query
+        note(con, "Your query", sql, left["error"] or f"Different answers: {len(mine)} rows from labukDB, {len(truth)} from SQLite", mine, truth)
+    return {"labukdb": left, "sqlite": right, "same": equal}
