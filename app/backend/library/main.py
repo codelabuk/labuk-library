@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import articles, commits, indexer, lake, repos, search, semantic, studies, videos
+from . import articles, commits, indexer, lake, repos, search, semantic, studies, timeline, videos
 from .config import COVERS, RESOURCES, ROOT, UI
 from .db import connect, init, log_event, rows
 
@@ -70,6 +70,10 @@ class DownloadIn(BaseModel):
 class CommitsIn(BaseModel):
     first: str
     sha: str
+
+
+class QuestionIn(BaseModel):
+    q: str
 
 
 class StateIn(BaseModel):
@@ -436,6 +440,25 @@ def download_for_report(owner: str, name: str, key: str, body: DownloadIn):
         add_books()
         return out
     return enqueue("download:" + rid, task)
+
+
+@app.get("/api/repos/{owner}/{name}/questions")
+def question_list(owner: str, name: str):
+    return timeline.listing(repo_key(owner, name))
+
+
+@app.post("/api/repos/{owner}/{name}/questions")
+def ask_history(owner: str, name: str, body: QuestionIn):
+    rid, q = repo_key(owner, name), " ".join(body.q.split())
+    if not 5 < len(q) <= 300:
+        raise HTTPException(422, "Ask a question of up to 300 characters.")
+    return busy_with("repo:" + rid) or enqueue("repo:" + rid, lambda report: timeline.ask(rid, q, report))
+
+
+@app.delete("/api/repos/{owner}/{name}/questions/{key}")
+def delete_question(owner: str, name: str, key: str):
+    timeline.remove(repo_key(owner, name), key)
+    return {"ok": True}
 
 
 @app.get("/api/repos/{owner}/{name}/map")

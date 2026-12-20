@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api, Bar, clock, Cover, go, Manage, Note, num, Pick, plural, shelfName, Snippet, Status, two, useApi, useKept } from './lib'
+import { api, Bar, clock, Cover, Dot, go, hue, Manage, Note, num, Pick, plural, shelfName, Snippet, Status, useApi, useKept } from './lib'
 import { PdfBook } from './Pdf'
 import { Bookmarks, Contents, currentChapter, trail } from './Contents'
 import Study, { useBuild } from './Study'
@@ -31,6 +31,8 @@ export default function App() {
     window.addEventListener('keydown', key)
     return () => { window.removeEventListener('hashchange', move); window.removeEventListener('keydown', key) }
   }, [])
+  // Pages with their own side panel use the full width and keep the menu on top.
+  const full = view === 'study' || view === 'book' || (view === 'repos' && a && b)
   const on = { study: '', book: 'books', concept: 'concepts' }[view] ?? view
   const screen = () => {
     switch (view) {
@@ -49,7 +51,7 @@ export default function App() {
     }
   }
   return <>
-    <header className="bar">
+    <header className={full ? 'bar' : 'bar plain'}>
       <a className="brand" href="#/"><i />Labuk Library</a>
       <nav>{NAV.map(([k, label]) => <a key={k} href={`#/${k}`} aria-current={on === k ? 'page' : undefined}>{label}</a>)}</nav>
       <form role="search" onSubmit={e => { e.preventDefault(); const q = field.current.value.trim(); if (q) go(`/search/${encodeURIComponent(q)}`) }}>
@@ -58,7 +60,7 @@ export default function App() {
       </form>
       <button className="theme" onClick={() => setDark(!dark)} aria-label={dark ? 'Switch to light' : 'Switch to dark'}>{dark ? 'Light' : 'Dark'}</button>
     </header>
-    {screen()}
+    {full ? screen() : <div className="frame"><Side view={view} on={on} shelf={view === 'books' ? a : undefined} />{screen()}</div>}
   </>
 }
 
@@ -71,8 +73,8 @@ function AddVideo() {
     setHave(null)
     api('/videos', 'POST', { url }).then(v => v.study ? setHave(v) : start(v.id, writer), e => setError(e.message))
   }}>
-    <label htmlFor="url">Watching something? Paste the YouTube link.</label>
-    <div><input id="url" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://www.youtube.com/watch?v=…" required disabled={busy} />
+    <label htmlFor="url">Add a video</label>
+    <div><input id="url" value={url} onChange={e => setUrl(e.target.value)} placeholder="Paste a YouTube link" required disabled={busy} />
       <button className="main" disabled={busy}>{busy ? 'Building…' : 'Build study page'}</button></div>
     <fieldset disabled={busy}><legend className="hide">How to write the page</legend>
       <label><input type="radio" name="w" checked={writer === 'claude'} onChange={() => setWriter('claude')} /> Written by Claude, a few minutes</label>
@@ -91,40 +93,56 @@ function Home() {
   const { job, start, busy } = useBuild(reload)
   if (!d) return <main className="page"><Status error={error} /></main>
   const topics = d.studies.reduce((n, s) => n + s.sections, 0), read = d.studies.reduce((n, s) => n + s.read, 0)
-  return <main>
-    <section className="hero"><div>
-      <h1>Every video you watch, explained by the books you own.</h1>
-      <p className="lead">{num(d.books)} books and {num(d.pages)} pages, matched to each topic of the talk, with the page open beside it.</p>
-      <AddVideo />
-      <div className="total"><b>{topics ? Math.round(read / topics * 100) : 0}%</b>
-        <div><Bar thick done={read} of={topics} /><p><span>{read} / {topics} topics understood</span>
-          {d.due ? <a href="#/review">{plural(d.due, 'question')} to review</a> : <span>Nothing to review today</span>}</p></div></div>
-    </div></section>
-    <div className="page">
-      <h2>Your studies <span>{d.archived > 0 && <><a href="#/videos/archived">{d.archived} archived</a>, </>}{d.studies.length}</span></h2>
-      {d.studies.length ? <div className="tiles studies">{d.studies.map(s => <div className="tile" key={s.slug}><a href={`#/study/${s.slug}`}>
-        <img src={`https://i.ytimg.com/vi/${encodeURIComponent(s.video)}/mqdefault.jpg`} alt="" loading="lazy" />
-        <b>{s.title}</b>
-        <p>{plural(s.citations, 'citation')} from {plural(s.books, 'book')}{s.writer === 'draft' && <em>Draft</em>}</p>
-        <Bar done={s.read} of={s.sections} /><small><span>{s.read} / {s.sections} topics</span><span>{Math.round(s.read / s.sections * 100) || 0}%</span></small>
-        {job?.video === s.video && job.state !== 'done' && <small role="status" className={busy ? '' : 'bad'}>{job.step}{busy && '…'}</small>}</a>
-        <Manage video={s.video} title={s.title} page busy={busy} build={w => start(s.video, w, true)} done={reload} /></div>)}</div>
-        : <p>No studies yet. Paste a link above, or pick one of your <a href="#/videos">saved videos</a>.</p>}
-      {d.reading.length > 0 && <><h2>Keep reading</h2>
-        <div className="shelf">{d.reading.map(b => <Book key={b.id} b={b} note={`Page ${b.last_page} of ${b.page_count}`} />)}</div></>}
-      {d.bookmarks.length > 0 && <><h2>Latest bookmarks</h2><div className="marks-home">{d.bookmarks.map(m =>
-        <a className="line" key={m.id + '-' + m.page} href={`#/book/${m.id}/${m.page}`}><b>{m.label || `Page ${m.page}`}</b><span>{m.title}, p. {m.page}</span></a>)}</div></>}
-      <h2>Shelves <span>{d.shelves.length}</span></h2>
-      <div className="tiles">{d.shelves.map((s, i) => <a key={s.shelf} href={`#/books/${encodeURIComponent(s.shelf)}`}>
-        <i className="no">{two(i + 1)}</i><b>{shelfName(s.shelf)}</b>
-        <p className="three">{s.titles.split('; ').slice(0, 4).join(', ')}</p>
-        <Bar done={s.opened} of={s.books} /><small><span>{s.opened} / {s.books} opened</span><span>{Math.round(s.opened / s.books * 100)}%</span></small></a>)}</div>
-    </div>
+  const began = (s) => Number(localStorage.getItem('at:' + s.video)) || 0
+  const study = d.studies.find(began) || d.studies.find(s => s.read < s.sections), book = d.reading[0]
+  return <main className="page home">
+    <h1>{study || book ? 'Continue where you left off' : 'Every video you watch, explained by the books you own'}</h1>
+    {!study && !book && <p className="lead">Paste a YouTube link. You get a study page that cites your {num(d.books)} books, with the page open beside it.</p>}
+    {(study || book) && <div className="next">
+      {study && <a className="card" style={hue(study.shelf)} href={`#/study/${study.slug}`}>
+        <img src={`https://i.ytimg.com/vi/${encodeURIComponent(study.video)}/mqdefault.jpg`} alt="" />
+        <div><small>{began(study) ? `Watching, at ${clock(began(study))}` : 'Start watching'}</small><b>{study.title}</b><Bar done={study.read} of={study.sections} /><small>{study.read} of {study.sections} topics understood</small></div></a>}
+      {book && <a className="card" style={hue(book.shelf)} href={`#/book/${book.id}`}>
+        <Cover id={book.id} title="" /><div><small>Reading</small><b>{book.title}</b><Bar done={book.last_page} of={book.page_count} /><small>Page {book.last_page} of {book.page_count}</small></div></a>}
+      <a className="card due" href="#/review"><div><strong>{d.due}</strong><b>{d.due === 1 ? 'question' : 'questions'} to review</b>
+        <small>{d.due ? 'A few minutes now saves rereading later.' : 'Nothing is due today.'}</small></div></a>
+    </div>}
+    <AddVideo />
+    <h2>Your studies <span>{read} of {topics} topics understood{d.archived > 0 && <>, <a href="#/videos/archived">{d.archived} archived</a></>}</span></h2>
+    {d.studies.length ? <div className="tiles studies">{d.studies.map(s => <div className="tile" key={s.slug} style={hue(s.shelf)}><a href={`#/study/${s.slug}`}>
+      <img src={`https://i.ytimg.com/vi/${encodeURIComponent(s.video)}/mqdefault.jpg`} alt="" loading="lazy" />
+      <small className="tag"><span><Dot of={s.shelf} />{shelfName(s.shelf)}</span>{s.writer === 'draft' && <em>Draft</em>}</small>
+      <b>{s.title}</b>
+      <p>{plural(s.citations, 'citation')} from {plural(s.books, 'book')}</p>
+      <Bar done={s.read} of={s.sections} /><small>{s.read} / {s.sections} topics</small>
+      {job?.video === s.video && job.state !== 'done' && <small role="status" className={busy ? '' : 'bad'}>{job.step}{busy && '…'}</small>}</a>
+      <Manage video={s.video} title={s.title} page busy={busy} build={w => start(s.video, w, true)} done={reload} /></div>)}</div>
+      : <p>No studies yet. Paste a link above, or pick one of your <a href="#/videos">saved videos</a>.</p>}
+    {d.reading.length > 0 && <><h2>Keep reading</h2>
+      <div className="shelf">{d.reading.map(b => <Book key={b.id} b={b} note={`Page ${b.last_page} of ${b.page_count}`} />)}</div></>}
+    {d.bookmarks.length > 0 && <><h2>Latest bookmarks</h2><div className="marks-home">{d.bookmarks.map(m =>
+      <a className="line" key={m.id + '-' + m.page} href={`#/book/${m.id}/${m.page}`}><b>{m.label || `Page ${m.page}`}</b><span>{m.title}, p. {m.page}</span></a>)}</div></>}
+    <div className="narrow"><h2>Shelves <span>{d.shelves.length}</span></h2>
+      <div className="tiles">{d.shelves.map(s => <a key={s.shelf} style={hue(s.shelf)} href={`#/books/${encodeURIComponent(s.shelf)}`}>
+        <b><Dot of={s.shelf} />{shelfName(s.shelf)}</b><small><span>{plural(s.books, 'book')}</span><span>{s.opened} opened</span></small></a>)}</div></div>
   </main>
 }
 
-const Book = ({ b, note }) => <a className="book" href={`#/book/${b.id}`}>
-  <Cover id={b.id} title={b.title} /><b>{b.title}</b><span>{note || plural(b.page_count, 'page')}</span></a>
+/** The menu on the left of the browsing pages: every page, then every shelf. */
+function Side({ view, on, shelf }) {
+  const { data: d, reload } = useApi('/home')
+  useEffect(() => { reload() }, [view])
+  const count = d ? { '': d.studies.length, books: d.books, videos: d.videos, review: d.due } : {}
+  return <aside className="menu">
+    <nav aria-label="Pages">{NAV.map(([k, label]) => <a key={k} href={`#/${k}`} aria-current={on === k && !shelf ? 'page' : undefined}>{label}
+      {count[k] > 0 && <span className={k === 'review' ? 'due' : ''}>{num(count[k])}</span>}</a>)}</nav>
+    {d?.shelves.length > 0 && <nav aria-label="Shelves"><p>Shelves</p>{d.shelves.map(s => <a key={s.shelf} href={`#/books/${encodeURIComponent(s.shelf)}`}
+      aria-current={shelf === s.shelf ? 'page' : undefined}><Dot of={s.shelf} />{shelfName(s.shelf)}<span>{s.books}</span></a>)}</nav>}
+  </aside>
+}
+
+const Book = ({ b, note }) => <a className="book" style={hue(b.shelf)} href={`#/book/${b.id}`}>
+  <Cover id={b.id} title={b.title} />{b.last_page > 1 && <Bar done={b.last_page} of={b.page_count} />}<b>{b.title}</b><span>{note || plural(b.page_count, 'page')}</span></a>
 
 function AddBooks({ done }) {
   const { data: s, error, reload } = useApi('/indexing')
@@ -155,16 +173,16 @@ function Books({ shelf }) {
     && (b.title + ' ' + b.shelf + ' ' + shelfName(b.shelf)).toLowerCase().includes(q.toLowerCase()))
   const opened = mine.filter(b => b.opened).length
   return <main>
-    <header className="top"><div>{shelf && shelves.includes(shelf) && <p className="no">{two(shelves.indexOf(shelf) + 1)}</p>}<h1>{shelf ? shelfName(shelf) : 'Books'}</h1>
+    <header className="top" style={shelf && hue(shelf)}><div><h1>{shelf && <Dot of={shelf} />}{shelf ? shelfName(shelf) : 'Books'}</h1>
       <div className="part-way"><Bar thick done={opened} of={mine.length} /><span>{opened} / {mine.length} opened</span></div></div></header>
     <div className="page">
       {!shelf && <AddBooks done={reload} />}
       <div className="filters"><input id="filter" aria-label="Filter books" value={q} onChange={e => setQ(e.target.value)} placeholder="Filter by title or shelf" />
         <Pick label="Progress" value={only} set={setOnly} options={[['all', 'All'], ['opened', 'Opened'], ['new', 'Not opened']]} /></div>
-      <nav className="chips" aria-label="Shelves"><a href="#/books" aria-current={!shelf || undefined}>All</a>{shelves.map(s =>
+      <nav className="chips narrow" aria-label="Shelves"><a href="#/books" aria-current={!shelf || undefined}>All</a>{shelves.map(s =>
         <a key={s} href={`#/books/${encodeURIComponent(s)}`} aria-current={s === shelf || undefined}>{shelfName(s)}</a>)}</nav>
       {[...new Set(shown.map(b => b.shelf))].map(s => { const here = shown.filter(b => b.shelf === s); return <section key={s}>
-        <h2>{shelf ? 'On this shelf' : shelfName(s)} <span>{here.length}</span></h2>
+        <h2><b>{!shelf && <Dot of={s} />}{shelf ? 'On this shelf' : shelfName(s)}</b> <span>{here.length}</span></h2>
         <div className="shelf">{here.map(b => <Book key={b.id} b={b} note={b.opened ? `Page ${b.last_page} of ${b.page_count}` : ''} />)}</div></section> })}
       {!shown.length && <Status>No book matches these filters.</Status>}
     </div>
@@ -318,7 +336,7 @@ function Videos({ first }) {
     <div className="filters"><input id="vf" aria-label="Filter videos" value={q} onChange={e => setQ(e.target.value)} placeholder="Filter videos" />
       <Pick label="Progress" value={only} set={setOnly} options={[['all', 'All'], ['done', 'Has a page'], ['todo', 'Not started'], ['archived', `Archived (${data.length - live.length})`]]} /></div>
     <div className="chips" role="group" aria-label="Category">{[['', 'All'], ...shelves.map(s => [s, s])].map(([v, s]) =>
-      <button key={v} aria-pressed={v === shelf} onClick={() => setShelf(v)}>{s}</button>)}</div>
+      <button key={v} aria-pressed={v === shelf} onClick={() => setShelf(v)}>{v && <Dot of={v} />}{s}</button>)}</div>
     <h2>{shelf || 'All videos'} <span>{shown.length}</span></h2>
     {fail && <p className="bad" role="alert">{fail}</p>}
     <ul className="videos">{shown.map(v => {
@@ -326,7 +344,7 @@ function Videos({ first }) {
       return <li key={v.id}>
         <a className="thumb" href={ytLink(v.id, 0)} target="_blank" rel="noreferrer" aria-label={`Watch ${v.title} on YouTube`}>
           <img src={`https://i.ytimg.com/vi/${v.id}/default.jpg`} alt="" loading="lazy" /></a>
-        <div><b>{v.title}</b><span>{[v.channel, v.duration && clock(v.duration), v.shelf].filter(Boolean).join(', ')}</span>
+        <div><b>{v.title}</b><span>{v.shelf && <Dot of={v.shelf} />}{[v.shelf, v.channel, v.duration && clock(v.duration)].filter(Boolean).join(', ')}</span>
           {mine && busy && <span role="status">{job.step}…</span>}
           {mine && job.warning && <span className="bad">{job.warning}</span>}
           {failed && <span className="bad">{failed}</span>}</div>
@@ -348,9 +366,9 @@ function Concepts() {
   const top = Math.max(...data.map(c => c.pages), 1)
   const studied = data.filter(c => c.studied).length
   return <main><header className="top"><div><h1>Concepts</h1>
-    <p className="lead">Each one gathers the pages, talks and studies that cover it. Longer bars mean your books say more. Red ones are in your studies.</p>
+    <p className="lead">Each one gathers the pages, talks and studies that cover it. Longer bars mean your books say more. Coloured ones are in your studies.</p>
     <div className="part-way"><Bar thick done={studied} of={data.length} /><span>{studied} / {data.length} in your studies</span></div></div></header>
-    <div className="page groups">{[...new Set(data.map(c => c.group))].map(g => <section key={g}><h2>{g}</h2>
+    <div className="page groups">{[...new Set(data.map(c => c.group))].map(g => <section key={g} style={hue(g)}><h2><b><Dot of={g} />{g}</b></h2>
       {data.filter(c => c.group === g).map(c => <a key={c.slug} className={c.studied ? 'concept done' : 'concept'} href={`#/concept/${c.slug}`}>
         <b>{c.name}</b><span>{plural(c.pages, 'page')} in {plural(c.books, 'book')}</span>
         <i style={{ width: `${Math.max(1, Math.sqrt(c.pages / top) * 100)}%` }} /></a>)}</section>)}</div>

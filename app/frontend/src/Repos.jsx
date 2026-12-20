@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, go, html, Pick, plural, Snippet, Status, useApi } from './lib'
-import { Commits, Finds, gh, Map_, Refs, Report } from './Commits'
+import { Commits, Finds, gh, Map_, Past, Refs, Report } from './Commits'
 import PdfPage from './Pdf'
 import { useJob } from './Study'
 
@@ -53,7 +53,7 @@ export function Repo({ id, first, item }) {
   const drop = () => api(`/repos/${id}`, 'DELETE').then(() => go('/repos'), e => setBad(e.message))
   const open = (p, why) => setSrc({ book: p.book_id ?? p.book, page: p.page, title: p.title, why })
   const r = d.review
-  return <div className={tab === 'map' ? 'study repo wide' : 'study repo'}>
+  return <div className={['map', 'past'].includes(tab) ? 'study repo wide' : 'study repo'}>
     <main>
       <header className="study-head">
         <div className="head-row"><a href="#/repos">Repos</a>
@@ -67,8 +67,8 @@ export function Repo({ id, first, item }) {
         {!d.sha && !busy && <p className="bad">{d.error || 'This repository has not been analysed yet.'}</p>}
       </header>
       {d.sha && <>
-        {!item && tab !== 'map' && <div className="prose" dangerouslySetInnerHTML={html(`${d.about}\n\n**What the commits show.** ${d.history}`)} />}
-        <Pick label="Section" value={tab} set={show} options={[['topics', 'In your library'], ['new', `New to read (${all.length})`], ['review', 'Whole project review'], ['commits', 'Commits'], ['map', 'Map']]} />
+        {!item && !['map', 'past'].includes(tab) && <div className="prose" dangerouslySetInnerHTML={html(`${d.about}\n\n**What the commits show.** ${d.history}`)} />}
+        <Pick label="Section" value={tab} set={show} options={[['topics', 'In your library'], ['new', `New to read (${all.length})`], ['review', 'Project review'], ['commits', 'Commits'], ['past', 'History'], ['map', 'Map']]} />
 
         {tab === 'topics' && d.topics.map(t => <section key={t.name}><h2>{t.name}</h2><div dangerouslySetInnerHTML={html(t.why)} />
           {t.files.length > 0 && <p className="tags">{t.files.map(f => <a key={f} className="file" href={gh(id, d.sha, f)} target="_blank" rel="noreferrer">{f}</a>)}</p>}
@@ -104,10 +104,11 @@ export function Repo({ id, first, item }) {
         </section>}
 
         {tab === 'commits' && (item ? <Report key={item} id={d.id} item={item} open={open} busy={busy} work={work} /> : <Commits id={d.id} d={d} busy={busy} work={work} />)}
+        {tab === 'past' && <Past id={d.id} d={d} busy={busy} work={work} />}
         {tab === 'map' && <Map_ id={d.id} sha={d.sha} />}
       </>}
     </main>
-    <aside hidden={tab === 'map'}>{src ? <><div className="src"><div><a href={`#/book/${src.book}/${src.page}`}>{src.title}</a><small>{src.why}</small></div>
+    <aside>{src ? <><div className="src"><div><a href={`#/book/${src.book}/${src.page}`}>{src.title}</a><small>{src.why}</small></div>
       <div className="turn"><button aria-label="Previous page" disabled={src.page <= 1} onClick={() => setSrc({ ...src, page: src.page - 1 })}>‹</button><span>p. {src.page}</span>
         <button aria-label="Next page" onClick={() => setSrc({ ...src, page: src.page + 1 })}>›</button></div></div>
       <PdfPage book={src.book} page={src.page} /></> : <Status>Pages from your books open here.</Status>}</aside>

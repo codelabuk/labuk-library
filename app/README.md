@@ -18,6 +18,8 @@ citations, quizzes and notes. Everything runs on this computer at http://127.0.0
   `resources/Free Books`). Results are kept in `data/library.db` and a copy of the code and recent commits in `data/repos/`.
 - Commit reports (`commits.py`) use git for the exact change, so every risk quotes a line of it. A very large range is read in part, and the
   report lists what was left out. The Map shows only links made by those reports and the project analysis.
+- History questions (`timeline.py`) cover the latest 300 commits. Claude picks up to six from the list, reads those changes, and must quote a
+  line from each commit it names.
 - Articles (`articles.py`) come from Hacker News search and from Claude's suggestions. Each page is opened before it can be chosen.
 - `notes/archive/*.md` are the study pages you archived. Restore them from Videos, Archived.
   Deleted pages leave a copy in `data/deleted-studies/`, and rebuilt ones in `data/replaced-studies/`.

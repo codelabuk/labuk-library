@@ -1,8 +1,9 @@
 :root {
-  --bg: light-dark(#f3f2f2, #1b1918); --panel: light-dark(#fff, #262322); --desk: light-dark(#dedad8, #131110);
-  --ink: light-dark(#201e1d, #efebe9); --soft: light-dark(#625d5a, #aaa29e); --line: light-dark(#c9c4c1, #45403d); --rule: light-dark(#a09d9c, #6b6460); --well: light-dark(#eae9e9, #262322); --hot: light-dark(#ec3013, #ff6a4d);
-  --red: light-dark(#d62a0f, #ff6a4d); --fill: #d62a0f; --tint: light-dark(#fbe3de, #48231b); --mark: light-dark(#ffd9cf, #6b2f22);
-  --code: ui-monospace, Consolas, monospace;
+  --bg: light-dark(#fbf8f3, #1c1917); --panel: light-dark(#fff, #292422); --desk: light-dark(#efe9df, #141210); --menu: light-dark(#f4eee4, #171412);
+  --ink: light-dark(#2b2521, #efe9e3); --soft: light-dark(#6b615a, #b0a59c); --line: light-dark(#e4dbce, #3d3632); --rule: light-dark(#d3c7b7, #5a504a); --well: light-dark(#f4eee4, #292422);
+  --hot: light-dark(#2f7566, #7fc4b3); --red: light-dark(#bf2e14, #ff8166); --fill: #c93a1f; --tint: light-dark(#f5e9dc, #3a2e26); --mark: light-dark(#ffe4a3, #6a4f1c);
+  --code: ui-monospace, Consolas, monospace; --serif: 'Literata Variable', Georgia, serif; --r: 10px;
+  --lift: 0 1px 2px rgb(70 45 20 / .06), 0 4px 14px rgb(70 45 20 / .05);
 }
 /* :root[...] so the PDF viewer's own stylesheet cannot override the choice */
 :root[data-theme=light] { color-scheme: light }
@@ -10,51 +11,78 @@
 * { box-sizing: border-box; min-width: 0 }
 html { scroll-padding-top: 72px }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 'Archivo Variable', system-ui, sans-serif; overflow-x: clip }
-a { color: inherit; text-decoration-color: var(--red); text-underline-offset: 3px }
-a:hover { color: var(--red) }
-h1 { font-size: clamp(28px, 4vw, 42px); line-height: 1.08; font-weight: 800; letter-spacing: -.02em; margin: 0 0 12px; text-wrap: balance }
-h2 { display: flex; justify-content: space-between; gap: 16px; font-size: 13px; line-height: 1.4; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; border-bottom: 2px solid var(--rule); padding-bottom: 8px; margin: 48px 0 20px }
+a { color: inherit; text-decoration-color: var(--rule); text-underline-offset: 3px }
+a:hover { text-decoration-color: currentColor }
+h1 { font-size: clamp(28px, 4vw, 42px); line-height: 1.12; font-family: var(--serif); font-weight: 600; letter-spacing: -.015em; margin: 0 0 12px; text-wrap: balance }
+h2 { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; font-size: 20px; line-height: 1.3; font-family: var(--serif); font-weight: 600; border-bottom: 1px solid var(--line); padding-bottom: 8px; margin: 44px 0 18px }
+h2 b { font-weight: inherit }
 h2:has(+ .tiles) { border: 0; margin-bottom: 4px }
 .page > h2:first-child { margin-top: 20px }
-h2 span { font-weight: 400; letter-spacing: 0; color: var(--soft) }
+h2 span { font: 14px/1.4 'Archivo Variable', sans-serif; color: var(--soft) }
 button, input, select, textarea { font: inherit; color: inherit }
-button, .button { background: none; border: 1px solid var(--rule); font-size: 14px; font-weight: 700; padding: 8px 14px; cursor: pointer; text-decoration: none; display: inline-block; min-height: 40px }
-button:hover:not(:disabled), .button:hover { background: var(--ink); color: var(--bg) }
+button, .button { background: none; border: 1px solid var(--rule); border-radius: 8px; font-size: 14px; font-weight: 600; padding: 8px 14px; cursor: pointer; text-decoration: none; display: inline-block; min-height: 40px }
+button:hover:not(:disabled), .button:hover { background: var(--tint); color: var(--ink) }
 button:disabled { opacity: .45; cursor: default }
 .main { background: var(--fill); border-color: var(--fill); color: #fff }
-.main:hover:not(:disabled) { background: #a81e08; color: #fff }
-input:not([type=radio]), select, textarea { background: var(--well); border: 1px solid var(--rule); padding: 9px 12px; min-height: 42px; width: 100% }
-:focus-visible { outline: 3px solid var(--red); outline-offset: 2px }
-mark { background: var(--mark); color: inherit; padding: 0 1px }
+.main:hover:not(:disabled) { background: #a82c14; color: #fff }
+input:not([type=radio]), select, textarea { background: var(--well); border: 1px solid var(--rule); border-radius: 8px; padding: 9px 12px; min-height: 42px; width: 100% }
+:focus-visible { outline: 3px solid var(--hot); outline-offset: 2px }
+mark { background: var(--mark); color: var(--ink); border-radius: 3px; padding: 0 1px }
 .hide { position: absolute; clip-path: inset(50%) }
 .bad, .status.bad { color: var(--red) }
 .meta { color: var(--soft); margin: 0 0 16px }
 .status { color: var(--soft); padding: 12px 0 }
 .scroll { overflow-x: auto }
 
-.bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px 28px; background: var(--bg); border-bottom: 2px solid var(--rule); padding: 0 32px; height: 58px }
-.brand { display: flex; align-items: center; gap: 16px; font-size: 14px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; white-space: nowrap }
+.bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px 28px; background: var(--bg); border-bottom: 1px solid var(--line); padding: 0 24px; height: 58px }
+.brand { display: flex; align-items: center; gap: 10px; font: 600 18px/1 var(--serif); text-decoration: none; white-space: nowrap }
 .brand:hover { color: inherit }
-.brand i { width: 14px; height: 14px; background: var(--hot) }
+.brand i { width: 12px; height: 18px; border-radius: 2px 4px 4px 2px; background: var(--fill); box-shadow: 4px 0 0 -1px var(--rule) }
 .bar nav { display: flex; gap: 4px; overflow-x: auto; align-self: stretch }
-.bar nav a { flex: none; display: flex; align-items: center; padding: 4px 10px 0; border-bottom: 4px solid transparent; text-decoration: none; font-size: 14px; font-weight: 600; color: var(--soft) }
+.bar nav a { flex: none; display: flex; align-items: center; padding: 4px 10px 0; border-bottom: 3px solid transparent; text-decoration: none; font-size: 14px; font-weight: 600; color: var(--soft) }
 .bar nav a:hover, .bar nav a[aria-current] { color: var(--ink) }
 .bar nav a[aria-current] { border-color: var(--hot) }
 .bar form { margin-left: auto; width: 260px }
 .bar input { font-size: 14px; min-height: 38px }
 .theme { min-height: 38px }
+.dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-right: 8px }
+h1 .dot { width: 18px; height: 18px; margin-right: 14px; vertical-align: 4px }
+.frame { display: grid; grid-template-columns: 248px minmax(0, 1fr) }
+.frame > main { width: 100% }
+.menu { position: sticky; top: 58px; height: calc(100vh - 58px); overflow: auto; background: var(--menu); border-right: 1px solid var(--line); padding: 14px 12px 24px; scrollbar-width: thin }
+.menu nav + nav { margin-top: 18px }
+.menu p { margin: 0 0 4px; padding: 0 10px; font-weight: 600; font-size: 14px }
+.menu a { display: flex; align-items: center; padding: 5px 10px; border-radius: 7px; text-decoration: none; font-size: 14.5px; line-height: 1.35; color: var(--soft) }
+.menu a:hover { background: var(--tint); color: var(--ink) }
+.menu a[aria-current] { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: var(--lift) }
+.menu span { margin-left: auto; padding-left: 8px; font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums }
+.menu .due { background: var(--tint); color: var(--ink); border-radius: 9px; padding: 0 8px; font-weight: 600 }
+.narrow, .chips.narrow { display: none }
+@media (min-width: 1001px) { .plain nav { display: none } }
+.home h1 { font-size: clamp(26px, 3vw, 34px); margin-bottom: 18px }
+.next { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr)); gap: 16px; margin-bottom: 20px }
+.card { display: flex; gap: 16px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; text-decoration: none; box-shadow: var(--lift) }
+.card:hover, .tiles a:hover { border-color: color-mix(in oklab, var(--c, var(--rule)) 60%, var(--line)) }
+.card img { width: 116px; aspect-ratio: 4/3; object-fit: cover; border-radius: 8px; flex: none }
+.card > .cover { flex: none; width: 66px; aspect-ratio: 3/4 }
+.card > div { flex: 1; display: grid; gap: 6px }
+.card b { font: 600 17px/1.3 var(--serif); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
+.card small { color: var(--soft); font-size: 13.5px }
+.card.due { background: var(--tint); border-color: transparent; padding-left: 22px }
+.card strong { font: 600 44px/1 var(--serif) }
 
 .page { max-width: 1244px; margin: 0 auto; padding: 24px 32px 80px }
 .page > h1:first-child { margin-top: 24px }
-.hero, .top { border-bottom: 2px solid var(--rule) }
-.hero > div, .top > div { max-width: 1244px; margin: 0 auto; padding: 56px 32px 40px }
+.hero, .top { border-bottom: 1px solid var(--line) }
+.top { background: linear-gradient(color-mix(in oklab, var(--c, transparent) 13%, transparent), transparent) }
+.hero > div, .top > div { max-width: 1244px; margin: 0 auto; padding: 40px 32px 32px }
 .top > div { padding: 40px 32px 28px }
-.hero h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.06; max-width: 19ch; margin-bottom: 18px }
+.hero h1 { font-size: clamp(30px, 3.6vw, 42px); line-height: 1.12; max-width: 24ch; margin-bottom: 14px }
 .lead { color: var(--soft); line-height: 1.6; max-width: 70ch; margin: 0 0 28px }
 .no { font: 800 24px/1 'Archivo Variable', sans-serif; color: var(--hot); margin: 0 0 14px; font-variant-numeric: tabular-nums }
-.meter { height: 4px; background: color-mix(in srgb, var(--ink) 13%, transparent) }
-.meter i { display: block; height: 100%; background: var(--hot) }
-.meter.thick { height: 10px; border: 1px solid var(--rule) }
+.meter { height: 5px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--ink) 11%, transparent) }
+.meter i { display: block; height: 100%; border-radius: 3px; background: var(--c, var(--hot)) }
+.meter.thick { height: 9px; border-radius: 5px }
 .total { display: flex; align-items: flex-end; gap: 24px; margin-top: 44px }
 .total > b { font-size: 64px; line-height: .9; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums }
 .total > div { flex: 1 }
@@ -71,25 +99,25 @@ mark { background: var(--mark); color: inherit; padding: 0 1px }
 .add fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 22px }
 .add fieldset input { accent-color: var(--fill) }
 
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); border: 2px solid var(--rule); border-width: 2px 0 0 2px }
-.tiles a { display: flex; flex-direction: column; padding: 24px; border: 2px solid var(--rule); border-width: 0 2px 2px 0; text-decoration: none }
-.tiles a:hover { background: var(--well); color: inherit }
-.tiles b { font-size: 18px; line-height: 1.25; font-weight: 800 }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px }
+.tiles a { display: flex; flex-direction: column; padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; text-decoration: none; box-shadow: var(--lift) }
+.tiles b { font: 600 18px/1.3 var(--serif) }
+.tiles .tag { margin: 0 0 6px; align-items: center }
 .tiles p { flex: 1; margin: 8px 0 20px; font-size: 14px; color: var(--soft) }
 .tiles .three { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; flex: none; margin-bottom: auto }
 .tiles .three + .meter { margin-top: 20px }
 .tiles small { display: flex; justify-content: space-between; font-size: 13px; color: var(--soft); margin-top: 6px }
-.tiles img { width: 100%; aspect-ratio: 16/9; object-fit: cover; background: var(--line); margin-bottom: 16px }
+.tiles img { width: 100%; aspect-ratio: 16/9; object-fit: cover; background: var(--line); margin-bottom: 12px; border-radius: 8px }
 .tiles em { font-style: normal; font-weight: 700; background: var(--tint); color: var(--ink); padding: 1px 6px; margin-left: 8px }
 .tile { position: relative; display: flex }
 .tile > a { flex: 1 }
-.tile .more { position: absolute; top: 32px; right: 32px }
+.tile .more { position: absolute; top: 24px; right: 24px }
 .more { position: relative; flex: none }
 .more[open] { z-index: 4 }
-.more summary { list-style: none; display: grid; place-items: center; width: 40px; height: 40px; background: var(--panel); border: 1px solid var(--rule); font-weight: 800; line-height: 1; cursor: pointer }
+.more summary { list-style: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 8px; background: var(--panel); border: 1px solid var(--rule); font-weight: 800; line-height: 1; cursor: pointer }
 .more summary::-webkit-details-marker { display: none }
-.more summary:hover, .more[open] summary { background: var(--ink); color: var(--bg) }
-.more > div { position: absolute; right: 0; top: 44px; width: min(270px, 80vw); background: var(--panel); border: 2px solid var(--rule); padding: 6px; display: grid; gap: 2px }
+.more summary:hover, .more[open] summary { background: var(--tint) }
+.more > div { position: absolute; right: 0; top: 44px; width: min(270px, 80vw); background: var(--panel); border: 1px solid var(--rule); border-radius: 12px; box-shadow: 0 10px 30px rgb(40 25 10 / .18); padding: 6px; display: grid; gap: 2px }
 .more > div button { border-color: transparent; text-align: left }
 .more > div p { margin: 6px 8px; font-size: 14px; color: var(--ink) }
 .head-row { display: flex; gap: 12px; align-items: center }
@@ -98,25 +126,26 @@ mark { background: var(--mark); color: inherit; padding: 0 1px }
 .building { background: var(--tint); padding: 10px 14px }
 .have { flex-wrap: wrap; align-items: center; background: var(--tint); padding: 12px 14px }
 .have p { flex: 1 1 260px; margin: 0 }
-.adding { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; border: 2px solid var(--rule); padding: 14px 18px; margin-bottom: 20px }
+.adding { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; background: var(--panel); border: 1px solid var(--line); padding: 14px 18px; margin-bottom: 20px }
 .adding > div { flex: 1 1 300px }
 .adding p { margin: 2px 0 0; font-size: 14px; color: var(--soft); overflow-wrap: anywhere }
 .adding .meter { margin-top: 8px }
 .filters { display: flex; flex-wrap: wrap; gap: 12px }
 .filters input { flex: 1 1 220px; width: auto }
-.pick { display: flex; border: 1px solid var(--rule) }
-.pick button { border: 0; font-size: 13px; padding: 8px 14px }
-.pick button + button { border-left: 1px solid var(--rule) }
-.pick [aria-pressed=true], .chips [aria-pressed=true], .chips [aria-current] { background: var(--fill); border-color: var(--fill); color: #fff }
+.pick { display: flex; gap: 2px; padding: 3px; background: var(--well); border: 1px solid var(--line); border-radius: 10px }
+.pick button { border: 0; border-radius: 7px; min-height: 34px; font-size: 13.5px; padding: 6px 13px; color: var(--soft) }
+.pick button[aria-pressed=true] { background: var(--panel); color: var(--ink); box-shadow: var(--lift) }
+.chips [aria-pressed=true], .chips [aria-current] { background: var(--ink); border-color: var(--ink); color: var(--bg) }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px }
-.chips > * { border: 1px solid var(--rule); min-height: 32px; padding: 5px 11px; font-size: 13px; line-height: 20px; font-weight: 700; text-decoration: none }
-.chips a:hover { background: var(--ink); color: var(--bg) }
+.chips > * { border: 1px solid var(--line); border-radius: 16px; min-height: 32px; padding: 5px 13px; font-size: 13.5px; line-height: 20px; font-weight: 500; text-decoration: none }
+.chips a:hover:not([aria-current]) { background: var(--tint) }
 .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 26px 22px }
 .book { text-decoration: none; display: grid; gap: 3px; align-self: start; max-width: 190px }
-.book b { font-size: 15px; line-height: 1.25; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 6px }
+.book b { font: 600 15px/1.3 var(--serif); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 6px }
 .book span { color: var(--soft); font-size: 14px }
-.book:hover .cover { outline: 3px solid var(--hot) }
-.cover { width: 100%; aspect-ratio: 3/4; object-fit: cover; object-position: top; background: var(--line); border: 1px solid var(--line); display: block }
+.book .meter { margin-top: 6px }
+.book:hover .cover { transform: translateY(-3px); box-shadow: 0 8px 18px rgb(60 35 10 / .22) }
+.cover { width: 100%; aspect-ratio: 3/4; object-fit: cover; object-position: top; background: var(--line); border: 0; border-radius: 3px 8px 8px 3px; box-shadow: 0 1px 3px rgb(60 35 10 / .25); transition: transform .15s, box-shadow .15s; display: block }
 .cover.blank { padding: 10px; font-size: 14px }
 .study { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 44%) }
 .study > main { padding: 28px clamp(20px, 3.5vw, 56px) 80px; max-width: 900px; width: 100%; justify-self: end }
@@ -144,8 +173,8 @@ mark { background: var(--mark); color: inherit; padding: 0 1px }
 .keys p b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .keys p span { font-size: 14px; color: var(--soft); font-variant-numeric: tabular-nums }
 .now { padding: 8px 0 20px }
-.now h2 { display: block; font-size: 23px; line-height: 1.2; letter-spacing: -.01em; text-transform: none; border: 0; padding: 0; margin: 8px 0 10px }
-.now .summary { margin: 8px 0 24px; padding-bottom: 8px; border-bottom: 2px solid var(--rule) }
+.now h2 { display: block; font-size: 23px; line-height: 1.25; letter-spacing: -.01em; border: 0; padding: 0; margin: 8px 0 10px }
+.now .summary { margin: 8px 0 24px; padding-bottom: 8px; border-bottom: 1px solid var(--line) }
 .watching .tabs { gap: 0 }
 .watching .tabs button { padding: 6px 9px; white-space: nowrap; flex: none }
 .repo > aside { padding-top: 16px }
@@ -200,6 +229,19 @@ mark { background: var(--mark); color: inherit; padding: 0 1px }
 .changes b { font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
 .changes span, .changes small { color: var(--soft); font-size: 14px }
 .changes [aria-pressed=true] { background: var(--tint) }
+.asks { max-width: 900px }
+.past { margin-top: 12px }
+.repo .try { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 24px }
+.try button { font-size: 14px; font-weight: 500; text-align: left }
+.finding .head-row h3 { flex: 1; margin: 0 }
+.steps { list-style: none; margin: 18px 0; padding: 0 }
+.steps li { display: grid; grid-template-columns: 92px 1fr; gap: 16px }
+.steps li > span { color: var(--soft); font-size: 14px; padding-top: 2px }
+.steps li > div { position: relative; border-left: 2px solid var(--rule); padding: 0 0 22px 20px; min-width: 0 }
+.steps li > div::before { content: ''; position: absolute; left: -6px; top: 7px; width: 10px; height: 10px; background: var(--hot) }
+.steps p { margin: 4px 0 8px }
+.steps code { display: block; font: 13px/1.5 var(--code); background: var(--well); padding: 6px 10px; margin: 6px 0; overflow-wrap: anywhere }
+.steps .meta { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center }
 .repo.wide { display: block }
 .repo.wide > main { max-width: 1500px; margin: 0 auto }
 .repo.wide > aside { display: none }
@@ -233,24 +275,24 @@ mark { background: var(--mark); color: inherit; padding: 0 1px }
 .prose { font: 17.5px/1.65 'Literata Variable', Georgia, serif; max-width: 68ch }
 .prose p { margin: 0 0 1em }
 .prose li { margin-bottom: .5em }
-.prose code { font: .86em var(--code); background: var(--tint); padding: 1px 4px; overflow-wrap: anywhere }
+.prose code { font: .86em var(--code); background: color-mix(in srgb, var(--ink) 8%, transparent); padding: 1px 4px; overflow-wrap: anywhere }
 .prose pre { overflow-x: auto; background: #201e1d; color: #f3f2f2; padding: 14px }
 .prose pre code { background: none }
 .prose table { border-collapse: collapse; font: 15px/1.4 'Archivo Variable', sans-serif; width: 100%; margin-bottom: 1.2em }
 .prose th, .prose td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line) }
-.summary { font-size: 19.5px; margin: 28px 0 8px }
-.study section { margin-top: 36px; border-top: 2px solid var(--rule); padding-top: 28px }
-.study section h2 { display: block; font-size: 27px; line-height: 1.2; letter-spacing: -.015em; text-transform: none; border: 0; padding: 0; margin: 0 0 8px }
+.summary { font-size: 19px; margin: 28px 0 8px }
+.study section { margin-top: 32px; border-top: 1px solid var(--line); padding-top: 26px }
+.study section h2 { display: block; font-size: 26px; line-height: 1.25; letter-spacing: -.01em; border: 0; padding: 0; margin: 0 0 8px }
 .tags { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 0 0 14px }
 .tags a { color: var(--soft) }
 .time { background: var(--ink); color: var(--bg); min-height: 32px; padding: 3px 10px; font-variant-numeric: tabular-nums }
-.time:hover:not(:disabled) { background: var(--fill); color: #fff }
-.cite { font: 600 13px/1 'Archivo Variable', sans-serif; min-height: 0; min-width: 24px; padding: 4px 5px; margin: 0 2px; border: 0; background: var(--tint); color: var(--red); vertical-align: 2px; text-align: center }
-.cite:hover:not(:disabled) { background: var(--fill); color: #fff }
+.time:hover:not(:disabled) { background: var(--hot); color: var(--bg) }
+.cite { font: 600 13px/1 'Archivo Variable', sans-serif; min-height: 0; min-width: 24px; padding: 4px 5px; margin: 0 2px; border: 0; background: var(--panel); box-shadow: inset 0 0 0 1px var(--rule); color: var(--ink); border-radius: 6px; vertical-align: 2px; text-align: center }
+.cite:hover:not(:disabled) { background: var(--hot); color: var(--bg) }
 .keep { white-space: nowrap }
 .cite.still { flex: none; align-self: start; pointer-events: none }
 .tick { border-color: var(--line); color: var(--soft); min-height: 36px; padding: 5px 12px }
-.tick.done { opacity: 1; border-color: transparent; color: var(--red); padding-left: 0; font-weight: 600 }
+.tick.done { opacity: 1; border-color: transparent; color: var(--hot); padding-left: 0; font-weight: 600 }
 .draft { background: var(--tint); padding: 14px 16px; margin-bottom: 18px; display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between }
 .draft p { margin: 0 }
 .note { margin-top: 36px }
@@ -259,7 +301,7 @@ mark { background: var(--mark); color: inherit; padding: 0 1px }
 .note textarea { min-height: 130px; margin-top: 8px; resize: vertical; line-height: 1.5 }
 .tabs { display: flex; position: sticky; top: 0; z-index: 3; gap: 4px; margin: 0 -20px; padding: 10px 20px; background: var(--desk) }
 .tabs button { border: 0; padding: 6px 12px; min-height: 36px }
-.tabs [aria-selected=true] { background: var(--ink); color: var(--bg) }
+.tabs [aria-selected=true] { background: var(--panel); color: var(--ink); box-shadow: var(--lift) }
 .src { display: flex; gap: 10px; align-items: center; margin: 4px 0 12px }
 .src > div:nth-child(2) { flex: 1 }
 .src a { font-weight: 700 }
@@ -284,7 +326,7 @@ mark { background: var(--mark); color: inherit; padding: 0 1px }
 .about { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; margin-bottom: 14px }
 .reader h1 { font-size: 19px; line-height: 1.2; letter-spacing: -.01em; margin: 0 0 6px }
 .about .meta { font-size: 14px; margin: 0 }
-.reader .tabs { top: -24px; margin: 14px -24px 8px; padding: 10px 24px; background: var(--bg); border-bottom: 2px solid var(--rule) }
+.reader .tabs { top: -24px; margin: 14px -24px 8px; padding: 10px 24px; background: var(--bg); border-bottom: 1px solid var(--line) }
 .contents, .marks { list-style: none; margin: 0; padding: 0 }
 .contents li { display: flex; border-bottom: 1px dashed var(--line) }
 .contents li > i, .fold { flex: none; width: 26px }
@@ -294,12 +336,11 @@ mark { background: var(--mark); color: inherit; padding: 0 1px }
 .contents li[style*=": 0"] .entry { font-weight: 700 }
 .contents small { flex: none; color: var(--soft); font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums }
 .contents button:hover small { color: inherit }
-.contents .entry[aria-current] { background: var(--fill); color: #fff }
-.contents .entry[aria-current] small { color: #fff }
+.contents .entry[aria-current] { background: var(--tint); box-shadow: inset 3px 0 var(--hot); font-weight: 700 }
 .small { font-size: 14px; margin-top: 14px }
 .marks li { display: flex; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--line) }
 .marks .go { flex: none; min-width: 66px; padding: 6px 8px; font-variant-numeric: tabular-nums }
-.marks .on .go { background: var(--fill); border-color: var(--fill); color: #fff }
+.marks .on .go { background: var(--tint); border-color: var(--hot) }
 .marks input { font-size: 14px; background: none; border-color: transparent; padding: 6px }
 .marks input:hover, .marks input:focus { background: var(--well); border-color: var(--rule) }
 .marks .drop { border: 0; font-size: 18px; padding: 4px 10px; color: var(--soft) }
@@ -337,9 +378,9 @@ mark { background: var(--mark); color: inherit; padding: 0 1px }
 .hit span { color: var(--soft) }
 .hit p { margin: 3px 0 0; font-size: 15px; overflow-wrap: anywhere }
 .weak { background: var(--tint); padding: 10px 14px; margin: 0 }
-.near { font-style: normal; font-size: 13px; font-weight: 600; color: var(--red); margin-left: 6px }
+.near { font-style: normal; font-size: 13px; font-weight: 600; color: var(--hot); margin-left: 6px }
 .hit:hover { color: inherit }
-.hit:hover b { color: var(--red) }
+.hit:hover b { text-decoration: underline; text-decoration-color: var(--rule) }
 .line { display: block; margin: 0; padding: 10px 0; border-bottom: 1px dashed var(--rule); text-decoration: none }
 .line b { display: block; font-weight: 600 }
 .line span { color: var(--soft); font-size: 15px }
@@ -357,32 +398,32 @@ mark { background: var(--mark); color: inherit; padding: 0 1px }
 .concept { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; text-decoration: none; padding: 8px 0 }
 .concept b { font-weight: 600 }
 .concept span { color: var(--soft); font-size: 14px }
-.concept i { grid-column: 1 / -1; height: 4px; background: var(--soft); justify-self: start }
-.concept.done i { background: var(--red) }
+.concept i { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: var(--rule); justify-self: start }
+.concept.done i { background: var(--c) }
 .map { width: 100%; display: block }
 .map line { stroke: var(--line) }
 .map circle { fill: var(--ink) }
 .map text { fill: var(--ink); font-size: 16px; paint-order: stroke; stroke: var(--bg); stroke-width: 5px }
-.map .me { fill: var(--red) }
+.map .me { fill: var(--hot) }
 .map text.me { font-weight: 700 }
-.map a:hover circle { fill: var(--red) }
+.map a:hover circle { fill: var(--hot) }
 
 .quiz { max-width: 760px; margin: 0 auto; padding: 56px 24px 80px }
 .quiz h1 { font-size: clamp(26px, 3vw, 36px); margin-bottom: 26px }
 .options { display: grid; gap: 10px }
 .options button { font-weight: 500; text-align: left; padding: 14px 18px; font-size: 17px; background: var(--panel); border-color: var(--line) }
 .options button:disabled { opacity: 1 }
-.options .right { background: var(--ink); color: var(--bg); border-color: var(--ink) }
+.options .right { background: var(--hot); color: var(--bg); border-color: var(--hot) }
 .options .right::after { content: ' ✓' }
 .options .wrong { border: 2px solid var(--red); text-decoration: line-through }
 .verdict { margin-top: 24px; font-size: 18px }
 
 .kinds { display: flex; flex-wrap: wrap; gap: 20px 56px; margin: 24px 0 }
 .kinds dt { color: var(--soft) }
-.kinds dd { margin: 0; font-size: 44px; line-height: 1.1; font-weight: 800 }
-.days { display: flex; gap: 4px; height: 130px; border-bottom: 2px solid var(--ink) }
+.kinds dd { margin: 0; font: 600 42px/1.15 var(--serif) }
+.days { display: flex; gap: 4px; height: 130px; border-bottom: 1px solid var(--rule) }
 .days div { flex: 1; display: flex; align-items: end }
-.days i { width: 100%; background: var(--hot) }
+.days i { width: 100%; background: var(--hot); border-radius: 4px 4px 0 0 }
 .ends { display: flex; justify-content: space-between; color: var(--soft); margin: 6px 0 }
 .log { list-style: none; padding: 0; margin: 0; font: 14px/1.5 var(--code) }
 .log li { padding: 5px 0; border-bottom: 1px solid var(--line) }
@@ -391,7 +432,7 @@ mark { background: var(--mark); color: inherit; padding: 0 1px }
 .log .rm { color: var(--red) }
 .path { font: 13px var(--code); color: var(--soft); overflow-wrap: anywhere }
 
-.lab { margin: 20px 0 26px; background: var(--panel); border: 2px solid var(--ink) }
+.lab { margin: 20px 0 26px; background: var(--panel); border: 1px solid var(--rule); overflow: hidden }
 .lab-bar { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; background: #201e1d }
 .lab-bar button { font: 600 14px var(--code); background: #f3f2f2; color: #201e1d; min-height: 38px; padding: 6px 12px }
 .lab-bar button:hover:not(:disabled) { background: var(--fill); color: #fff }
@@ -407,7 +448,19 @@ mark { background: var(--mark); color: inherit; padding: 0 1px }
 .lab .log { max-height: 230px; overflow: auto; font-size: 13px }
 .lab figcaption { padding: 12px 14px; border-top: 1px solid var(--line) }
 
+/* Soft corners for every box */
+.adding, .building, .have, .draft, .weak, .go-bar, .lab, .finding > pre, .prose pre, .pdf-wait { border-radius: var(--r) }
+.player, .stage, .thumb img, .watch { border-radius: var(--r); overflow: hidden }
+.mini { overflow: visible }
+.line-of button, .contents button, .sources button, .talk button, .hits button { border-radius: 6px }
+.prose code, .steps code, .finding em, .near, .tiles em { border-radius: 5px }
+.lab-bar button:hover:not(:disabled) { background: #e8dfd2; color: #201e1d }
+
 @media (max-width: 1000px) {
+  .frame { display: block }
+  .menu { display: none }
+  .narrow { display: block }
+  .chips.narrow { display: flex }
   html { scroll-padding-top: 120px }
   .bar { flex-wrap: wrap; height: auto; padding: 10px 16px 0 }
   .bar form { width: auto; flex: 1 }
@@ -435,6 +488,7 @@ mark { background: var(--mark); color: inherit; padding: 0 1px }
   .watch, .lab-grid { grid-template-columns: minmax(0, 1fr) }
   .add > div, .videos li, .finds li, .head-row { flex-wrap: wrap }
   .sides { grid-template-columns: 1fr; gap: 12px }
+  .steps li { grid-template-columns: 1fr; gap: 2px }
   .changes button { grid-template-columns: 1fr auto }
   .changes b { grid-column: 1 / -1; grid-row: 1 }
   .go-bar { flex-wrap: wrap }

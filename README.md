@@ -19,6 +19,7 @@ plays, the explanation, book page and transcript follow along. It also finds art
 - a code review where every finding points to a real line, with book pages that explain the idea when your library has them
 - a report on any commit, or several in a row: what changed and why, risks tied to lines of that change, tests that are missing, and
   questions to practise explaining it
+- answers to questions such as "when was predicate pushdown introduced?", with a line of code from each commit as evidence
 - a map linking commits, files and ideas to the pages, papers, articles and talks that explain them
 
 **Search by meaning.** Ask "how to avoid processing the same message twice" and find pages about idempotence, even when

@@ -243,14 +243,14 @@ def talks(ideas):
                          for score, k in best if score > 0][:2]
 
 
-def pack(files):
+def pack(files, budget=BUDGET, per_file=PER_FILE):
     """The change as prompt text, most important files first, within what one question can hold."""
     order = sorted(files, key=lambda p: (rank(p, files[p]), -files[p]["plus"] - files[p]["minus"]))
-    blocks, cut, unread, left = [], [], [], BUDGET
+    blocks, cut, unread, left = [], [], [], budget
     for p in order:
         f = files[p]
         text = shown(f["rows"])
-        part = text[:min(left, PER_FILE)]
+        part = text[:min(left, per_file)]
         if rank(p, f) == 3 or len(part) < min(len(text), 200):
             unread.append(p)
             f["rows"] = []

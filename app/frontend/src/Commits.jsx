@@ -118,6 +118,39 @@ export function Report({ id, item, open, busy, work }) {
   </section>
 }
 
+const FOUND = { partly: 'Only partly answered by the commits that were read.', no: 'Not found in this project’s history.' }
+
+/** Questions about how the project came to be. */
+export function Past({ id, d, busy, work }) {
+  const { data, error, reload } = useApi(`/repos/${id}/questions`)
+  const [q, setQ] = useState(''), [bad, setBad] = useState(''), was = useRef(busy)
+  useEffect(() => { if (was.current && !busy) reload(); was.current = busy }, [busy])
+  const ask = (text) => { setQ(text); work.run(`/repos/${id}/questions`, { q: text }) }
+  const drop = (key) => api(`/repos/${id}/questions/${key}`, 'DELETE').then(reload, e => setBad(e.message))
+  const made = Object.fromEntries((d.reports || []).map(r => [r.id, r]))
+  const [one, two] = d.topics.map(t => t.name.toLowerCase())
+  const ideas = [one && `When did ${one} first appear?`, two && `How did ${two} change over time?`, 'What were the biggest changes in design?'].filter(Boolean)
+  return <section className="asks">
+    <h2>Ask how this project came to be</h2>
+    <form className="add past" onSubmit={e => { e.preventDefault(); ask(q) }}><label htmlFor="past">When was something introduced, or how did it change?</label>
+      <div><input id="past" value={q} onChange={e => setQ(e.target.value)} placeholder="When was predicate pushdown introduced?" required minLength={6} maxLength={300} disabled={busy} />
+        <button className="main" disabled={busy}>Ask</button></div></form>
+    <p className="try">{ideas.map(t => <button key={t} disabled={busy} onClick={() => ask(t)}>{t}</button>)}</p>
+    {bad && <p className="bad" role="alert">{bad}</p>}
+    {!data ? <Status error={error} /> : data.map(a => <article className="finding" key={a.id}>
+      <div className="head-row"><h3>{a.q}</h3><button aria-label={`Delete the answer to ${a.q}`} onClick={() => drop(a.id)}>Delete</button></div>
+      {FOUND[a.found] && <p className="weak">{FOUND[a.found]}</p>}
+      <div className="prose" dangerouslySetInnerHTML={html(a.answer)} />
+      {a.steps.length > 0 && <ol className="steps">{a.steps.map((s, i) => { const r = made[s.commit.slice(0, 12)]
+        return <li key={i}><span>{s.day}</span><div><b>{s.subject}</b><p>{s.what}</p>
+          <Out className="file" href={gh(id, s.sha, s.file, s.line)} title={s.file}>{s.file.split('/').pop()}:{s.line}</Out><code>{s.mark} {s.code}</code>
+          <p className="meta small"><Out href={`https://github.com/${id}/commit/${s.commit}`}>Commit {s.commit.slice(0, 7)}</Out>{r ? <a href={`#/repos/${id}/commits/${r.id}`}>Open its report</a>
+            : <button disabled={busy} onClick={() => work.run(`/repos/${id}/commits`, { first: s.commit, sha: s.commit })}>Study this commit</button>}</p></div></li> })}</ol>}
+      <p className="meta small">Looked through {plural(a.of, 'commit')} since {a.since} and read {a.read} of them in full or in part.{a.older && ' Older commits exist but were not loaded.'}
+        {a.lost > 0 && ` ${plural(a.lost, 'step')} could not be matched to a real line and ${a.lost === 1 ? 'was' : 'were'} left out.`}</p></article>)}
+  </section>
+}
+
 // ---------- the map
 
 const COLUMNS = [['commit', 'Changes'], ['file', 'Files'], ['idea', 'Ideas'], ['source', 'Where to learn it']]
