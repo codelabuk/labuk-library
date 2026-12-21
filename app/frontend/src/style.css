@@ -156,12 +156,12 @@ h1 .dot { width: 18px; height: 18px; margin-right: 14px; vertical-align: 4px }
 .screen, .player { width: 100%; height: 100%; border: 0; display: block; background: #000 }
 .mini .screen { position: fixed; right: 20px; bottom: 20px; z-index: 6; width: min(360px, 56vw); height: auto; aspect-ratio: 16/9; border: 2px solid var(--rule) }
 .shut { position: absolute; right: -2px; top: -42px; min-height: 0; width: 40px; height: 40px; padding: 0; font-size: 20px; background: #201e1d; color: #fff }
-.watching { grid-template-columns: minmax(0, 1.65fr) minmax(360px, 1fr) }
 .watching > main { max-width: none; padding: 16px 28px 24px; position: sticky; top: 58px; align-self: start }
+.divider { display: none }
 .watching h1 { font-size: 22px; letter-spacing: -.01em; margin: 6px 0 4px }
 .watching .meta { font-size: 14px; margin-bottom: 12px }
 .watching .watch { display: block }
-.watching .stage { margin: 0 auto; max-width: calc((100vh - 330px) * 16 / 9) }
+.watching .stage { margin: 0 auto }
 .line-of { --bar: var(--line); display: flex; gap: 3px; margin-top: 12px }
 .line-of button, .line-of button:hover:not(:disabled) { flex: 1 1 0; min-height: 0; height: 24px; padding: 8px 0; border: 0; background: linear-gradient(var(--bar), var(--bar)) center / 100% 8px no-repeat }
 .line-of button:hover, .line-of [aria-current] { --bar: var(--rule) }
@@ -518,6 +518,22 @@ h1 .dot { width: 18px; height: 18px; margin-right: 14px; vertical-align: 4px }
 .prose code, .steps code, .finding em, .near, .tiles em { border-radius: 5px }
 .lab-bar button:hover:not(:disabled) { background: #e8dfd2; color: #201e1d }
 
+@media (min-width: 1001px) {
+  .watching { grid-template-columns: minmax(0, var(--split)) 14px minmax(300px, 1fr) }
+  /* The title goes under the video, so the video can use the height. */
+  .watching > main { display: flex; flex-direction: column; max-height: calc(100vh - 58px); overflow: auto; padding: 12px 14px 20px 28px }
+  .watching > main > * { flex: none }
+  .watching .study-head { display: contents }
+  .watching .study-head > * { order: 1 }
+  .watching .study-head > .head-row { order: 0; margin-bottom: 10px }
+  .watching h1 { margin-top: 16px }
+  .watching .stage { width: 100%; max-width: calc((100vh - 240px) * 16 / 9) }
+  .watching .tabs { overflow-x: auto; scrollbar-width: thin }
+  .divider { display: block; position: sticky; top: 58px; height: calc(100vh - 58px); cursor: col-resize; touch-action: none; background: linear-gradient(var(--rule), var(--rule)) center / 4px 56px no-repeat }
+  .divider:hover, .divider:active, .divider:focus-visible { background-color: var(--tint); background-image: linear-gradient(var(--hot), var(--hot)) }
+  .study:has(.divider:active) { user-select: none }
+  .study:has(.divider:active) .player { pointer-events: none }
+}
 @media (max-width: 1000px) {
   .frame { display: block }
   .menu { display: none }

@@ -38,6 +38,24 @@ function Body({ text }) {
     {i > 0 && <DeltaLab />}<div className="prose" dangerouslySetInnerHTML={html(part, true)} /></div>)
 }
 
+/** The bar between the video and the panel. Drag it, use the arrow keys, or double-click for the usual size. */
+const SPLIT = 62, LEAST = 40, MOST = 82
+function Divider({ value, set }) {
+  const fit = (x) => set(Math.round(Math.min(MOST, Math.max(LEAST, x)) * 10) / 10)
+  const drag = (e) => {
+    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+    const box = e.currentTarget.parentElement.getBoundingClientRect()
+    fit((e.clientX - box.left) / box.width * 100)
+  }
+  const key = (e) => {
+    const to = { ArrowLeft: value - 3, ArrowRight: value + 3, Home: LEAST, End: MOST }[e.key]
+    if (to != null) { e.preventDefault(); e.stopPropagation(); fit(to) }
+  }
+  return <div className="divider" role="separator" tabIndex={0} aria-orientation="vertical" aria-label="Size of the video" aria-valuenow={Math.round(value)} aria-valuemin={LEAST} aria-valuemax={MOST}
+    title="Drag to resize the video. Double-click for the usual size." onPointerDown={e => { e.preventDefault(); e.currentTarget.focus({ focusVisible: false }); e.currentTarget.setPointerCapture(e.pointerId) }}
+    onPointerMove={drag} onDoubleClick={() => set(SPLIT)} onKeyDown={key} />
+}
+
 const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2]
 
 export default function Study({ slug, at }) {
@@ -46,6 +64,7 @@ export default function Study({ slug, at }) {
   const mode = linked ? 'read' : view // a link to one topic opens the written page at that topic
   const [cite, setCite] = useState(null), [turn, setTurn] = useState(0), [tab, setTab] = useState('now')
   const [now, setNow] = useState(-1), [playing, setPlaying] = useState(false), [rate, setRate] = useKept('speed', 1)
+  const [split, setSplit] = useKept('watch-split', SPLIT)
   const [read, setRead] = useState([]), [away, setAway] = useState(false), [shut, setShut] = useState(false)
   const yt = useRef(), stage = useRef(), side = useRef(), touched = useRef(0), note = useRef(null)
   const { job, start, busy } = useBuild(j => { if (j.state === 'done') { reload(); more.reload() } })
@@ -87,7 +106,7 @@ export default function Study({ slug, at }) {
   }, [said, tab])
   useEffect(() => {
     const key = (e) => {
-      if (!s || e.altKey || e.ctrlKey || e.metaKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return
+      if (!s || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return
       const step = { ArrowLeft: -10, ArrowRight: 10 }[e.key]
       if (step && now >= 0) { e.preventDefault(); seek(now + step) }
       if (e.key === 'k' || (e.key === ' ' && mode === 'watch' && !/BUTTON|SUMMARY|^A$/.test(e.target.tagName))) { e.preventDefault(); play() }
@@ -121,7 +140,7 @@ export default function Study({ slug, at }) {
     {find.job?.state === 'failed' && <p className="bad" role="alert">{find.job.step}</p>}</div>
   const notes = <Note key={slug} kind="study" slug={slug} initial={note.current ?? s.note} onText={t => { note.current = t }} placeholder="What would you tell a colleague about this?" />
 
-  return <div className={watching ? 'study watching' : 'study'} onClick={e => { const b = e.target.closest('button.cite'); if (b) show(+b.dataset.n) }}>
+  return <div className={watching ? 'study watching' : 'study'} style={{ '--split': `${split}%` }} onClick={e => { const b = e.target.closest('button.cite'); if (b) show(+b.dataset.n) }}>
     <main>
       <header className="study-head">
         <div className="head-row"><a href="#/">Studies</a>
@@ -163,6 +182,7 @@ export default function Study({ slug, at }) {
         {s.sections.map((x, i) => <section key={x.start} id={`s${i}`}><h2>{x.title}</h2>{tags(x)}{body[i]}{ticker(i)}</section>)}
         <section><h2>Articles to read next</h2>{reads}</section>{quiz}{notes}</>}
     </main>
+    {watching && <Divider value={split} set={setSplit} />}
     <aside ref={side} onWheel={() => { touched.current = Date.now() }} onTouchMove={() => { touched.current = Date.now() }}>
       <div className="tabs" role="tablist">{tabs.map(([k, label]) =>
         <button key={k} role="tab" aria-selected={open === k} onClick={() => { touched.current = 0; setTab(k) }}>{label}</button>)}</div>
