@@ -27,8 +27,10 @@ citations, quizzes and notes. Everything runs on this computer at http://127.0.0
   after three pages stayed open for eight seconds. "Not now" keeps your place and notes, and holds back its questions.
 - Questions (`quiz.py`) about books, articles and repos are in `data/library.db`; those about videos are in their study page. One that cannot
   quote its source is dropped.
-- Progress (`progress.py`, `lake.py`) keeps seven Delta tables in `data/lake/` through labukDB. "Test labukDB" runs harder SQL on your data
-  and lists what fails; an issue disappears once labukDB passes it. Add your own queries to `CHECKS` in `progress.py`.
+- Progress (`progress.py`, `lake.py`) keeps seven Delta tables in `data/lake/` through labukDB.
+- labukDB Lab (`lab.py`) runs your SQL on labukDB, DuckDB and SQLite, times all three on up to a million rows, and lists what labukDB gets wrong.
+  labukDB and DuckDB read the same Parquet files. Its sample and benchmark tables are in `data/lab/`; delete that folder to have them made again.
+  Add queries to `CHECKS` or `BENCH`; take a line out of `KNOWN` once you have fixed it.
 - `notes/archive/*.md` are the study pages you archived. Restore them from Videos, Archived.
   Deleted pages leave a copy in `data/deleted-studies/`, and rebuilt ones in `data/replaced-studies/`.
 - `data/` holds the search index, covers and learning history. The index can be rebuilt; the quiz schedule, bookmarks and history cannot.
@@ -42,7 +44,7 @@ citations, quizzes and notes. Everything runs on this computer at http://127.0.0
 1. `cd app/backend`, `uv venv --python 3.13 .venv`, `uv pip install --python .venv/Scripts/python.exe -r requirements.txt`
 2. `cd app/frontend`, `npm install`, `npm run build`
 3. Run `index-books.cmd` (two minutes for text, then about half an hour for meaning; you can use the app meanwhile), then `start.cmd`
-4. For labukDB in Progress (optional, needs Java 17 and Maven):
+4. For labukDB in Progress and the Lab (optional, needs Java 17 and Maven):
    - In your labukDB checkout: `mvn install -DskipTests -pl labukdb-flight,labukdb-cli -am` puts labukDB in your local Maven cache
    - In `app/labukdb`: `mvn package` collects it and its dependencies (about 100 MB) into `target/`
 

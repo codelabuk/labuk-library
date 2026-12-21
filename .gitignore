@@ -1,4 +1,5 @@
 # Labuk Library: rebuilt on each machine
+.idea
 data/
 app/backend/.venv/
 app/frontend/node_modules/

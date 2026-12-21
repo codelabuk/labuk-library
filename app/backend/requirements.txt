@@ -7,3 +7,4 @@ pyarrow
 numpy
 onnxruntime
 tokenizers
+duckdb

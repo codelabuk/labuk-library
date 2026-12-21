@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import articles, commits, indexer, lake, links, progress, quiz, repos, search, semantic, status, studies, timeline, videos
+from . import articles, commits, indexer, lab, lake, links, progress, quiz, repos, search, semantic, status, studies, timeline, videos
 from .config import COVERS, RESOURCES, ROOT, UI
 from .db import connect, init, log_event, rows
 
@@ -120,6 +120,10 @@ class QuizIn(BaseModel):
 class LinkIn(BaseModel):
     url: str
     state: Literal["saved", "read", "hidden"] | None = None
+
+
+class SizeIn(BaseModel):
+    size: Literal["10k", "100k", "1m"]
 
 
 class QueryIn(BaseModel):
@@ -707,29 +711,39 @@ def my_progress(engine: bool = True):
     return progress.report(engine)
 
 
-@app.post("/api/progress/check")
-def check_engine():
+@app.get("/api/lab")
+def lab_page():
+    return lab.look()
+
+
+@app.post("/api/lab/check")
+def lab_check():
     try:
-        return progress.check()
+        return lab.check()
     except lake.Trouble as e:
         raise HTTPException(503, f"labukDB is not available: {e}")
 
 
-@app.post("/api/progress/query")
+@app.post("/api/lab/bench")
+def lab_bench(body: SizeIn):
+    return busy_with("lab") or enqueue("lab", lambda report: lab.bench(body.size, report))
+
+
+@app.post("/api/lab/query")
 def try_query(body: QueryIn):
     if not 8 <= len(body.sql) <= 4000:
         raise HTTPException(422, "Write a SELECT query of up to 4,000 characters.")
     try:
-        return progress.query(body.sql, body.compare)
+        return lab.query(body.sql, body.compare)
     except lake.Trouble as e:
         raise HTTPException(503, f"labukDB is not available: {e}")
     except ValueError as e:
         raise HTTPException(422, str(e))
 
 
-@app.delete("/api/progress/issues/{key}")
+@app.delete("/api/lab/issues/{key}")
 def clear_issue(key: str):
-    progress.clear_issue(key)
+    lab.clear_issue(key)
     return {"ok": True}
 
 

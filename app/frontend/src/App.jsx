@@ -7,8 +7,9 @@ import { Repo, Repos } from './Repos'
 import { Articles, Related } from './Articles'
 import { Review } from './Review'
 import { Progress } from './Progress'
+import { EngineLab } from './EngineLab'
 
-const NAV = [['', 'Studies'], ['books', 'Books'], ['videos', 'Videos'], ['articles', 'Articles'], ['repos', 'Repos'], ['concepts', 'Concepts'], ['review', 'Review'], ['progress', 'Progress']]
+const NAV = [['', 'Studies'], ['books', 'Books'], ['videos', 'Videos'], ['articles', 'Articles'], ['repos', 'Repos'], ['concepts', 'Concepts'], ['review', 'Review'], ['progress', 'Progress'], ['lab', 'labukDB Lab']]
 
 const route = () => location.hash.replace(/^#\/?/, '').split('/').map(p => { try { return decodeURIComponent(p) } catch { return p } })
 const ytLink = (id, start) => `https://www.youtube.com/watch?v=${id}&t=${start}s`
@@ -50,6 +51,7 @@ export default function App() {
       case 'articles': return <Articles />
       case 'review': return b ? <Review key={a + b} kind={a} of={b} /> : <Review key="due" />
       case 'progress': case 'history': return <Progress />
+      case 'lab': return <EngineLab />
       case 'search': return <Search key={a} q={a || ''} />
       default: return <main className="page"><h1>Nothing here</h1><p><a href="#/">Back to your studies</a></p></main>
     }

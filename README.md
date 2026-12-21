@@ -66,14 +66,15 @@ flowchart LR
   line it quotes is not in the file. A suggested title is dropped if no catalogue knows it.
   Articles are opened first, and Claude chooses only from pages whose text was really there.
 - **Two engines answer the same SQL.** Progress asks labukDB and SQLite the same questions and compares. If they differ, the page shows
-  SQLite's answer and records an issue, so daily use also tests labukDB.
+  SQLite's answer and records an issue, so daily use also tests labukDB. The labukDB Lab adds DuckDB: compare any query, or benchmark
+  all three on up to a million rows.
 - **Outside text is treated as data.** Claude gets no tools when it reads transcripts or repositories, and repository code is
   never installed or run.
 
 ## Running it
 
 It is set up for Windows. You need Python 3.13 with [uv](https://docs.astral.sh/uv/), Node.js and Git. Claude Code is needed for written
-pages and everything under Repos. Java 17 and Maven are needed only for the labukDB part of Progress.
+pages and everything under Repos. Java 17 and Maven are needed only for labukDB, in Progress and the Lab.
 
 1. Put your PDFs in `resources/<shelf name>/`.
 2. Follow the setup steps in [app/README.md](app/README.md).

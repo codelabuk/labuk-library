@@ -24,30 +24,6 @@ QUESTIONS = {
 }
 OTHERWISE = {"kinds": "select kind, count(*) events from learning_events group by kind union all select null, count(*) from learning_events"}
 
-# Harder SQL on the same data. Nothing on the page depends on it; it is here to find what labukDB still has to learn.
-CHECKS = [
-    ("Days you read, without repeats", "SELECT DISTINCT", "SELECT DISTINCT day FROM reading_log"),
-    ("Number of different books read", "COUNT(DISTINCT)", "SELECT COUNT(DISTINCT book_id) AS books FROM reading_log"),
-    ("Concepts with a low average", "HAVING after a join", """SELECT t.slug, AVG(e.value) AS score FROM learning_events e JOIN card_topics t ON e.ref = t.card_id
-        GROUP BY t.slug HAVING AVG(e.value) < 0.6"""),
-    ("Subjects with many concepts", "HAVING", "SELECT grp, COUNT(slug) AS n FROM concepts GROUP BY grp HAVING COUNT(slug) > 9"),
-    ("Only the latest answer", "window in a derived table", """SELECT ref, value FROM (SELECT ref, value, ROW_NUMBER() OVER (PARTITION BY ref ORDER BY event_id DESC) AS nth
-        FROM learning_events WHERE kind = 'quiz_answer') AS x WHERE nth = 1"""),
-    ("Different pages per concept", "DISTINCT over a join", """SELECT slug, COUNT(page) AS pages FROM (SELECT DISTINCT p.slug, p.book_id, p.page FROM reading_log r
-        JOIN page_concepts p ON r.book_id = p.book_id AND r.page = p.page) AS x GROUP BY slug"""),
-    ("Weak or fine", "CASE", "SELECT slug, CASE WHEN score < 0.6 THEN 'weak' ELSE 'fine' END AS state FROM mastery WHERE answers > 0"),
-    ("Change from the day before", "LAG", "SELECT day, pages, LAG(pages) OVER (ORDER BY day) AS earlier FROM daily"),
-    ("Counting no rows", "COUNT of nothing", "SELECT COUNT(event_id) AS n FROM learning_events WHERE event_id < 0"),
-    ("Concepts without a question", "LEFT JOIN, IS NULL", "SELECT c.slug FROM concepts c LEFT JOIN card_topics t ON t.slug = c.slug WHERE t.card_id IS NULL"),
-    ("Counting every row", "COUNT(*)", "SELECT COUNT(*) AS n FROM page_concepts"),
-    ("Names that start with a word", "LIKE", "SELECT slug FROM concepts WHERE name LIKE 'Kube%'"),
-    ("Not one of these subjects", "NOT IN", "SELECT slug FROM concepts WHERE grp NOT IN ('Spark', 'Hadoop')"),
-    ("Read or asked about", "UNION", "SELECT slug FROM mastery WHERE pages_read > 0 UNION SELECT slug FROM card_topics"),
-    ("Concepts that share pages", "large self join", """SELECT a.slug, COUNT(b.row_key) AS shared FROM page_concepts a JOIN page_concepts b ON a.book_id = b.book_id AND a.page = b.page
-        WHERE a.slug = 'transaction-log' GROUP BY a.slug"""),
-    ("Most read days", "ORDER BY an average", "SELECT book_id, COUNT(page) AS pages FROM reading_log GROUP BY book_id ORDER BY pages DESC, book_id LIMIT 5"),
-    ("Named steps", "WITH", "WITH busy AS (SELECT day, pages FROM daily WHERE pages > 1) SELECT day FROM busy"),
-]
 WEAK = 0.7
 
 
@@ -231,27 +207,3 @@ def suggest(con, weak, groups, due):
         if len(out) >= 5:
             break
     return out[:5]
-
-
-def check():
-    """Run the harder queries on both engines and write down what differs."""
-    with lake._lock, connect() as con:
-        gather(con)
-        c = lake.client()
-        out = [lake.both(con, c, name, uses, flat(sql))[1] for name, uses, sql in CHECKS]
-        leaked = int(lake.act(c, "memory"))
-        if leaked:
-            lake.note(con, "Memory still held after the queries", "", "Arrow memory was not given back when the queries finished", {"bytes": leaked}, {"bytes": 0})
-        return {"questions": out, "leaked": leaked}
-
-
-def query(sql, compare):
-    with connect() as con:
-        if compare:
-            gather(con)
-        return lake.free_query(con, sql, compare)
-
-
-def clear_issue(key):
-    with connect() as con:
-        con.execute("delete from engine_issues where id=?", (key,))

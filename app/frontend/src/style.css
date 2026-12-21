@@ -576,3 +576,9 @@ h1 .dot { width: 18px; height: 18px; margin-right: 14px; vertical-align: 4px }
   .theme { padding-inline: 10px }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important } }
+.names { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 4px; font-size: 14px; color: var(--soft) }
+.names code { color: var(--ink); overflow-wrap: anywhere }
+.bench th small { display: block; font-weight: 400; font-size: 13px; color: var(--soft) }
+.bench td, .bench thead th + th { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
+.lab-page .scroll { margin-top: 18px }
+.lab-page .two { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)) }

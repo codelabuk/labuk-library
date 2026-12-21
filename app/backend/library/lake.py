@@ -8,9 +8,10 @@ import subprocess
 import threading
 import time
 import uuid
+from urllib.parse import unquote
 
 from .config import DATA, LABUKDB, LAKE
-from .db import connect, rows
+from .db import rows
 
 PORT = 9447
 # Table -> columns, the key that MERGE matches on (None means rows are only ever added), and the partition column.
@@ -52,6 +53,22 @@ def create(name):
     (log / f"{0:020}.json").write_text("\n".join(json.dumps(a) for a in actions) + "\n", "utf8", newline="\n")
 
 
+def extra():
+    """The Lab's own tables, by name."""
+    return {p.parents[1].name: p.parents[1] for p in (DATA / "lab" / "tables").glob("[!.]*/_delta_log/%020d.json" % 0)}
+
+
+def places():
+    return {n: LAKE / n for n in TABLES} | extra()
+
+
+def catalog():
+    """labukDB's own catalog, so a query can use the table names. It is read again for every query."""
+    f = DATA / "labukdb-home" / ".labukdb" / "catalog.json"
+    if f.parent.exists():
+        f.write_text(json.dumps({n: str(p) for n, p in places().items()}), "utf8")
+
+
 def client():
     import pyarrow.flight as flight
     global _server
@@ -62,8 +79,7 @@ def client():
             create(name)
         home = DATA / "labukdb-home"
         (home / ".labukdb").mkdir(parents=True, exist_ok=True)
-        # labukDB's own catalog, so a query can use the table names
-        (home / ".labukdb" / "catalog.json").write_text(json.dumps({n: str(LAKE / n) for n in TABLES}), "utf8")
+        catalog()
         out = open(DATA / "labukdb.log", "w", encoding="utf8")
         _server = subprocess.Popen(
             ["java", "--add-opens=java.base/java.nio=org.apache.arrow.memory.core,ALL-UNNAMED", "-Xmx512m",
@@ -220,18 +236,23 @@ def send_events(con, c):
     return len(new)
 
 
-def files(name):
-    """{partition: number of live files}, read from the table's own log."""
+def live(root):
+    """{file: its partition as JSON}: the files that make up a table now, read from its own log."""
     live = {}
-    for f in sorted((LAKE / name / "_delta_log").glob("*.json")):
+    for f in sorted((root / "_delta_log").glob("*.json")):
         for line in f.read_text("utf8").splitlines():
             a = json.loads(line) if line.strip() else {}
             if a.get("add"):
-                live[a["add"]["path"]] = json.dumps(a["add"].get("partitionValues") or {}, sort_keys=True)
+                live[unquote(a["add"]["path"])] = json.dumps(a["add"].get("partitionValues") or {}, sort_keys=True)
             elif a.get("remove"):
-                live.pop(a["remove"]["path"], None)
+                live.pop(unquote(a["remove"]["path"]), None)
+    return live
+
+
+def files(name):
+    """{partition: number of live files}"""
     out = {}
-    for p in live.values():
+    for p in live(LAKE / name).values():
         out[p] = out.get(p, 0) + 1
     return out
 
@@ -281,34 +302,3 @@ def mirror(con, name, items):
     con.execute(f"drop table if exists temp.{name}")
     con.execute(f"create temp table {name}({', '.join(names)})")
     con.executemany(f"insert into temp.{name} values({','.join('?' * len(names))})", [[r[n] for n in names] for r in items])
-
-
-def free_query(con, sql, compare):
-    """A question typed by the person. labukDB answers it alone, or SQLite does too so the two can be compared."""
-    sql = sql.strip().rstrip(";")
-    if not re.match(r"(?i)(select|with)\b", sql):
-        raise ValueError("Only SELECT queries can be run here.")
-
-    def answer(run):
-        t, items, trouble = time.perf_counter(), None, ""
-        try:
-            items = run()
-        except Exception as e:
-            trouble = str(e)
-        return items, {"rows": (items or [])[:200], "total": len(items or []), "ms": round((time.perf_counter() - t) * 1000, 1), "error": trouble}
-
-    with _lock:
-        c = client()  # started first, so its time is only the query's
-        mine, left = answer(lambda: ask(c, sql))
-    if not compare:
-        return {"labukdb": left}
-    con.execute("pragma query_only=1")
-    stop = time.monotonic() + 10
-    con.set_progress_handler(lambda: time.monotonic() > stop, 100_000)
-    truth, right = answer(lambda: rows(con, sql))
-    con.set_progress_handler(None, 0)
-    con.execute("pragma query_only=0")
-    equal = mine is not None and truth is not None and same(mine, truth, "order by" in sql.lower().rsplit(")", 1)[-1])
-    if truth is not None and not equal:  # a query both refuse is simply a mistake in the query
-        note(con, "Your query", sql, left["error"] or f"Different answers: {len(mine)} rows from labukDB, {len(truth)} from SQLite", mine, truth)
-    return {"labukdb": left, "sqlite": right, "same": equal}
