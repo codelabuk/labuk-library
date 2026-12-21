@@ -30,6 +30,8 @@ citations, quizzes and notes. Everything runs on this computer at http://127.0.0
 - Progress (`progress.py`, `lake.py`) keeps seven Delta tables in `data/lake/` through labukDB.
 - labukDB Lab (`lab.py`) runs your SQL on labukDB, DuckDB and SQLite, times all three on up to a million rows, and lists what labukDB gets wrong.
   labukDB and DuckDB read the same Parquet files. Its sample and benchmark tables are in `data/lab/`; delete that folder to have them made again.
+  "Show how it runs" draws the steps of a query (`flow.py`, `Flow.jsx`). `app/labukdb/src/main/java/Watch.java` records them as a Java agent,
+  so labukDB needs no change for it.
   Add queries to `CHECKS` or `BENCH`; take a line out of `KNOWN` once you have fixed it.
 - `notes/archive/*.md` are the study pages you archived. Restore them from Videos, Archived.
   Deleted pages leave a copy in `data/deleted-studies/`, and rebuilt ones in `data/replaced-studies/`.

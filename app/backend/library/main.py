@@ -741,6 +741,18 @@ def try_query(body: QueryIn):
         raise HTTPException(422, str(e))
 
 
+@app.post("/api/lab/trace")
+def trace_query(body: QueryIn):
+    if not 8 <= len(body.sql) <= 4000:
+        raise HTTPException(422, "Write a SELECT query of up to 4,000 characters.")
+    try:
+        return lab.trace(body.sql)
+    except lake.Trouble as e:
+        raise HTTPException(503, f"labukDB is not available: {e}")
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
 @app.delete("/api/lab/issues/{key}")
 def clear_issue(key: str):
     lab.clear_issue(key)

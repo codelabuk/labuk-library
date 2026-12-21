@@ -13,7 +13,7 @@ import uuid
 from contextlib import closing
 from decimal import Decimal
 
-from . import lake, progress
+from . import flow, lake, progress
 from .config import DATA, LABUKDB
 from .db import connect, rows
 
@@ -53,6 +53,69 @@ CHECKS = [
         WHERE a.slug = 'concept-1' GROUP BY a.slug"""),
     ("Most read books", "ORDER BY a count", "SELECT book_id, COUNT(page) AS pages FROM reading_log GROUP BY book_id ORDER BY pages DESC, book_id LIMIT 5"),
     ("Named steps", "WITH", "WITH busy AS (SELECT day, pages FROM daily WHERE pages > 1) SELECT day FROM busy"),
+    # one SQL feature each
+    ("Scalar arithmetic", "", "SELECT slug, pages * 2 + 1 AS x FROM concepts"),
+    ("Column alias in order", "", "SELECT grp, SUM(pages) AS p FROM concepts GROUP BY grp ORDER BY p DESC, grp"),
+    ("IS NULL", "", "SELECT slug FROM mastery WHERE score IS NULL"),
+    ("IS NOT NULL", "", "SELECT slug FROM mastery WHERE score IS NOT NULL"),
+    ("IN list", "", "SELECT slug FROM concepts WHERE grp IN ('Spark','Kafka')"),
+    ("BETWEEN", "", "SELECT slug FROM concepts WHERE pages BETWEEN 20 AND 60"),
+    ("OR", "", "SELECT slug FROM concepts WHERE grp = 'Spark' OR pages > 90"),
+    ("Nested AND OR", "", "SELECT slug FROM concepts WHERE (grp = 'Spark' OR grp = 'Kafka') AND pages > 20"),
+    ("Not equal", "", "SELECT slug FROM concepts WHERE grp <> 'Spark'"),
+    ("NOT", "", "SELECT slug FROM concepts WHERE NOT grp = 'Spark'"),
+    ("NOT LIKE", "", "SELECT slug FROM concepts WHERE name NOT LIKE 'Concept 1%'"),
+    ("Column to column", "", "SELECT slug FROM mastery WHERE pages_read < answers"),
+    ("No WHERE match", "", "SELECT slug FROM concepts WHERE pages > 99999"),
+    ("SUM of nothing", "", "SELECT SUM(pages) AS s FROM concepts WHERE pages > 99999"),
+    ("MIN MAX text", "", "SELECT MIN(slug) AS a, MAX(slug) AS b FROM concepts"),
+    ("AVG skips null", "", "SELECT AVG(score) AS a, COUNT(score) AS n FROM mastery"),
+    ("SUM DISTINCT", "", "SELECT SUM(DISTINCT book_id) AS s FROM reading_log"),
+    ("Sum of expression", "", "SELECT SUM(pages * 2) AS s FROM concepts"),
+    ("Group by two", "", "SELECT book_id, page, COUNT(row_key) AS n FROM reading_log GROUP BY book_id, page"),
+    ("Group by null key", "", "SELECT score, COUNT(slug) AS n FROM mastery GROUP BY score"),
+    ("Order by null", "", "SELECT slug, score FROM mastery ORDER BY score, slug"),
+    ("OFFSET", "", "SELECT slug FROM concepts ORDER BY slug LIMIT 3 OFFSET 2"),
+    ("Order by position", "", "SELECT slug, pages FROM concepts ORDER BY 2 DESC"),
+    ("Order by hidden column", "", "SELECT slug FROM concepts ORDER BY pages DESC"),
+    ("LEFT JOIN", "", "SELECT c.slug, t.card_id FROM concepts c LEFT JOIN card_topics t ON t.slug = c.slug"),
+    ("RIGHT JOIN", "", "SELECT c.slug, t.card_id FROM card_topics t RIGHT JOIN concepts c ON t.slug = c.slug"),
+    ("FULL JOIN", "", "SELECT c.slug, t.card_id FROM concepts c FULL JOIN card_topics t ON t.slug = c.slug"),
+    ("CROSS JOIN", "", "SELECT c.slug, d.day FROM concepts c CROSS JOIN daily d"),
+    ("Three table join", "", "SELECT c.grp, t.card_id, m.answers FROM concepts c JOIN card_topics t ON t.slug = c.slug JOIN mastery m ON m.slug = c.slug"),
+    ("Join on null keys", "", "SELECT a.slug, b.slug AS other FROM mastery a JOIN mastery b ON a.score = b.score"),
+    ("Join with WHERE", "", "SELECT c.slug, m.answers FROM concepts c JOIN mastery m ON c.slug = m.slug WHERE m.answers > 1 AND c.pages > 20"),
+    ("Non-equal join", "", "SELECT a.slug, b.slug AS other FROM concepts a JOIN concepts b ON a.grp = b.grp AND a.pages < b.pages"),
+    ("USING", "", "SELECT c.name, m.answers FROM concepts c JOIN mastery m USING (slug)"),
+    ("IN subquery", "", "SELECT slug FROM concepts WHERE slug IN (SELECT slug FROM card_topics)"),
+    ("NOT IN subquery", "", "SELECT slug FROM concepts WHERE slug NOT IN (SELECT slug FROM card_topics)"),
+    ("EXISTS", "", "SELECT c.slug FROM concepts c WHERE EXISTS (SELECT t.slug FROM card_topics t WHERE t.slug = c.slug)"),
+    ("Scalar subquery", "", "SELECT slug FROM concepts WHERE pages > (SELECT AVG(pages) FROM concepts)"),
+    ("Subquery in FROM", "", "SELECT grp, n FROM (SELECT grp, COUNT(slug) AS n FROM concepts GROUP BY grp) AS x WHERE n > 1"),
+    ("UNION ALL", "", "SELECT slug FROM card_topics UNION ALL SELECT slug FROM card_topics"),
+    ("INTERSECT", "", "SELECT slug FROM concepts INTERSECT SELECT slug FROM card_topics"),
+    ("EXCEPT", "", "SELECT slug FROM concepts EXCEPT SELECT slug FROM card_topics"),
+    ("RANK ties", "", "SELECT ref, RANK() OVER (ORDER BY value) AS r FROM learning_events WHERE kind = 'quiz_answer'"),
+    ("Running sum", "", "SELECT day, SUM(pages) OVER (ORDER BY day) AS t FROM daily"),
+    ("Moving window", "", "SELECT day, SUM(pages) OVER (ORDER BY day ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS t FROM daily"),
+    ("LEAD", "", "SELECT day, LEAD(pages) OVER (ORDER BY day) AS t FROM daily"),
+    ("NTILE", "", "SELECT slug, NTILE(3) OVER (ORDER BY slug) AS t FROM concepts"),
+    ("Window over group", "", "SELECT grp, SUM(pages) AS p, RANK() OVER (ORDER BY SUM(pages) DESC) AS r FROM concepts GROUP BY grp"),
+    ("ROLLUP", "", "SELECT grp, COUNT(slug) AS n FROM concepts GROUP BY ROLLUP(grp)"),
+    ("UPPER", "", "SELECT UPPER(slug) AS u FROM concepts"),
+    ("Concat", "", "SELECT slug || '-x' AS u FROM concepts"),
+    ("COALESCE", "", "SELECT slug, COALESCE(score, 0) AS s FROM mastery"),
+    ("CAST", "", "SELECT CAST(pages AS DOUBLE) AS s FROM concepts"),
+    ("ROUND", "", "SELECT slug, ROUND(score, 1) AS s FROM mastery"),
+    ("SUBSTR", "", "SELECT SUBSTR(day, 1, 7) AS m FROM daily"),
+    ("Integer divide", "", "SELECT slug, pages / 4 AS q FROM concepts"),
+    ("Modulo", "", "SELECT slug, pages % 3 AS q FROM concepts"),
+    ("Constant", "", "SELECT 1 AS one FROM daily"),
+    ("Text with a quote", "", "SELECT slug FROM concepts WHERE grp = 'it''s'"),
+    ("Ampersand text", "", "SELECT slug FROM concepts WHERE grp = 'R & D'"),
+    ("LIMIT 0 after ORDER BY", "", "SELECT slug, pages FROM concepts ORDER BY pages LIMIT 0"),
+    ("Negative number", "", "SELECT slug FROM concepts WHERE pages > -1"),
+    ("LIMIT 0", "", "SELECT slug FROM concepts LIMIT 0"),
 ]
 
 # name, the part of an engine it measures, SQL
@@ -68,7 +131,9 @@ BENCH = [
 
 # Not visible to a query, so written down by hand. Take a line out once it is fixed.
 KNOWN = [
-    ("A join of a million rows sometimes runs out of memory", "OutOfMemoryError: Cannot reserve direct buffer memory, with 512 MB. Seen in two sessions, after which it kept failing; most runs pass."),
+    ("Large queries run out of memory once the decoded batch cache is full", "DecodedBatchCache keeps up to 256 MB counted by getBufferSize, but Arrow reserves more than that, and the process has 512 MB. With a full cache a join of a million rows failed 6 times out of 6; with an empty one, never."),
+    ("A join reads every column of both tables", "PushProjectIntoScan stops at a join, so columns the query never uses are decoded and copied."),
+    ("ORDER BY with a small LIMIT sorts every row", "SortLimitOperator sorts all rows and then keeps a few. Keeping only the best few while reading would avoid it."),
     ("SQL is not offered over Flight", "Only the command line tool runs SQL, so other programs have to read its printed text."),
     ("The SQL parser is an optional dependency", "A project that adds labukDB gets NoClassDefFoundError until it adds jsqlparser itself."),
     ("Appends and merges leave commitInfo empty", "The table history does not show what ran or when."),
@@ -264,6 +329,27 @@ def judge(sql, got):
     if any(equal.values()):
         return "", equal
     return trouble or f"Different answers: {len(items)} rows from labukDB, " + ", ".join(f"{len(o)} from {NAMES[e]}" for e, o in others.items()), equal
+
+
+def trace(sql):
+    """How labukDB and DuckDB ran one query, step by step. A first run warms both up."""
+    sql = sql.strip().rstrip(";")
+    if not re.match(r"(?i)(select|with)\b", sql):
+        raise ValueError("Only SELECT queries can be run here.")
+    ready()
+    if not (LABUKDB / "labuk-watch.jar").exists():
+        raise lake.Trouble("the part that watches labukDB is not built yet. Close the app, run 'mvn package' in app/labukdb and start it again")
+    with lake._lock:
+        c = lake.client()
+        timed(lambda: lake.ask(c, sql))
+        out = {"labukdb": flow.labukdb(json.loads(lake.act(c, "trace", sql=sql)))}
+    try:
+        duck = Duck(sql)
+        duck.ask(sql)
+        out["duckdb"] = flow.duckdb(duck.ask("explain (analyze, format json) " + sql)[0]["explain_value"], lake.places()) | {"error": None}
+    except Exception as e:
+        out["duckdb"] = {"nodes": [], "error": str(e)[:600]}
+    return out
 
 
 def expected(got):

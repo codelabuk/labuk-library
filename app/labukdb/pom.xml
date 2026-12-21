@@ -50,6 +50,12 @@
       <artifactId>jsqlparser</artifactId>
       <optional>false</optional>
     </dependency>
+    <!-- Lets Watch.java see labukDB's operators run without changing labukDB. -->
+    <dependency>
+      <groupId>net.bytebuddy</groupId>
+      <artifactId>byte-buddy</artifactId>
+      <version>1.17.7</version>
+    </dependency>
   </dependencies>
 
   <build>
@@ -58,6 +64,15 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
         <version>3.13.0</version>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.4.2</version>
+        <configuration>
+          <finalName>labuk-watch</finalName>
+          <archive><manifestEntries><Premain-Class>Watch</Premain-Class></manifestEntries></archive>
+        </configuration>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

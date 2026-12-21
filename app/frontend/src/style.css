@@ -582,3 +582,27 @@ h1 .dot { width: 18px; height: 18px; margin-right: 14px; vertical-align: 4px }
 .bench td, .bench thead th + th { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
 .lab-page .scroll { margin-top: 18px }
 .lab-page .two { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)) }
+.plain-link { border: 0; background: none; padding: 0; min-height: 0; font: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px }
+.plain-link:hover:not(:disabled) { background: none; text-decoration-color: currentColor }
+.ran { margin: 18px 0 }
+.ran > .pick { width: fit-content }
+.flow { overflow-x: auto; margin: 14px 0; padding: 4px 2px 12px }
+.flow > div { position: relative }
+.flow svg { position: absolute; inset: 0; pointer-events: none }
+.flow path { fill: none; stroke: var(--soft); stroke-width: 1.5 }
+.flow button { position: absolute; display: grid; align-content: center; justify-items: start; gap: 1px; text-align: left; padding: 6px 12px 10px; background: var(--panel); border: 1px solid var(--rule); border-radius: 10px; font-weight: 400; overflow: hidden }
+.flow button b { font-size: 14.5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.flow button span { font-size: 13px; color: var(--soft); white-space: nowrap; font-variant-numeric: tabular-nums }
+.flow button .is-wrong { color: var(--red); font-weight: 600 }
+.flow button i { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--hot) }
+.flow button.slow { border: 2px solid var(--red) }
+.flow button.slow i { background: var(--red) }
+.flow button[aria-pressed=true] { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 30%, transparent) }
+.step h3 { margin-top: 0 }
+.step dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 20px; margin: 10px 0 }
+.step dt { color: var(--soft) }
+.step dd { margin: 0; overflow-wrap: anywhere }
+.step dd code { display: block; font-size: 13px }
+.plan { list-style: none; margin: 0; padding: 0; font-size: 14.5px }
+.plan .plan { margin: 6px 0 0 8px; padding-left: 14px; border-left: 1px solid var(--rule) }
+.plan small { display: block; color: var(--soft); font-size: 13px; overflow-wrap: anywhere }

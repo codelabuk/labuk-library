@@ -67,7 +67,7 @@ flowchart LR
   Articles are opened first, and Claude chooses only from pages whose text was really there.
 - **Two engines answer the same SQL.** Progress asks labukDB and SQLite the same questions and compares. If they differ, the page shows
   SQLite's answer and records an issue, so daily use also tests labukDB. The labukDB Lab adds DuckDB: compare any query, or benchmark
-  all three on up to a million rows.
+  all three on up to a million rows, or see the steps labukDB took as a graph.
 - **Outside text is treated as data.** Claude gets no tools when it reads transcripts or repositories, and repository code is
   never installed or run.
 

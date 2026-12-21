@@ -81,8 +81,9 @@ def client():
         (home / ".labukdb").mkdir(parents=True, exist_ok=True)
         catalog()
         out = open(DATA / "labukdb.log", "w", encoding="utf8")
+        watch = LABUKDB / "labuk-watch.jar"  # sees labukDB's operators run, for the Lab
         _server = subprocess.Popen(
-            ["java", "--add-opens=java.base/java.nio=org.apache.arrow.memory.core,ALL-UNNAMED", "-Xmx512m",
+            ["java", *([f"-javaagent:{watch}"] if watch.exists() else []), "--add-opens=java.base/java.nio=org.apache.arrow.memory.core,ALL-UNNAMED", "-Xmx512m",
              f"-Duser.home={home}", "-cp", os.pathsep.join([str(LABUKDB / "classes"), str(LABUKDB / "lib" / "*")]),
              "LocalServer", str(PORT)],
             stdin=subprocess.PIPE, stdout=out, stderr=out, cwd=DATA)
