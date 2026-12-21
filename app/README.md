@@ -30,7 +30,7 @@ citations, quizzes and notes. Everything runs on this computer at http://127.0.0
 - Progress (`progress.py`, `lake.py`) keeps seven Delta tables in `data/lake/` through labukDB.
 - labukDB Lab (`lab.py`) runs your SQL on labukDB, DuckDB and SQLite, times all three on up to a million rows, and lists what labukDB gets wrong.
   labukDB and DuckDB read the same Parquet files. Its sample and benchmark tables are in `data/lab/`; delete that folder to have them made again.
-  "Show how it runs" draws the steps of a query (`flow.py`, `Flow.jsx`). `app/labukdb/src/main/java/Watch.java` records them as a Java agent,
+  "Show how it runs" draws the steps of a query (`flow.py`, `Flow.jsx`). `app/lake-server/src/main/java/Watch.java` records them as a Java agent,
   so labukDB needs no change for it.
   Add queries to `CHECKS` or `BENCH`; take a line out of `KNOWN` once you have fixed it.
 - `notes/archive/*.md` are the study pages you archived. Restore them from Videos, Archived.
@@ -48,10 +48,10 @@ citations, quizzes and notes. Everything runs on this computer at http://127.0.0
 3. Run `index-books.cmd` (two minutes for text, then about half an hour for meaning; you can use the app meanwhile), then `start.cmd`
 4. For labukDB in Progress and the Lab (optional, needs Java 17 and Maven):
    - In your labukDB checkout: `mvn install -DskipTests -pl labukdb-flight,labukdb-cli -am` puts labukDB in your local Maven cache
-   - In `app/labukdb`: `mvn package` collects it and its dependencies (about 100 MB) into `target/`
+   - In `app/lake-server`: `mvn package` collects it and its dependencies (about 100 MB) into `target/`
 
    After changing labukDB, stop the app, run both again, then start it. The version used is `labukdb.version` in
-   `app/labukdb/pom.xml`.
+   `app/lake-server/pom.xml`.
 
 "Written by Claude" uses the Claude Code command line and your Claude plan. It sends the transcript and the matched
 pages (about five per topic) to Claude. Quick drafts stay entirely local, apart from fetching the captions.

@@ -338,7 +338,7 @@ def trace(sql):
         raise ValueError("Only SELECT queries can be run here.")
     ready()
     if not (LABUKDB / "labuk-watch.jar").exists():
-        raise lake.Trouble("the part that watches labukDB is not built yet. Close the app, run 'mvn package' in app/labukdb and start it again")
+        raise lake.Trouble("the part that watches labukDB is not built yet. Close the app, run 'mvn package' in app/lake-server and start it again")
     with lake._lock:
         c = lake.client()
         timed(lambda: lake.ask(c, sql))

@@ -5,7 +5,7 @@ app/backend/.venv/
 app/frontend/node_modules/
 app/frontend/dist/
 app/frontend/public/pdfjs/
-app/labukdb/target/
+app/lake-server/target/
 __pycache__/
 
 # Private, never uploaded: books, papers, study pages and notes

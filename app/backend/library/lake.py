@@ -73,7 +73,7 @@ def client():
     import pyarrow.flight as flight
     global _server
     if not (LABUKDB / "classes" / "LocalServer.class").exists() or not list((LABUKDB / "lib").glob("labukdb-cli*.jar")):
-        raise Trouble("labukDB needs to be built again. Run 'mvn package' in app/labukdb (see app/README.md)")
+        raise Trouble("labukDB needs to be built again. Run 'mvn package' in app/lake-server (see app/README.md)")
     if _server is None or _server.poll() is not None:
         for name in TABLES:
             create(name)
