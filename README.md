@@ -11,7 +11,8 @@ what you are watching or reading, and opens them beside it.
 
 **Learn from a video.** Paste a YouTube link. The app reads the captions, splits the talk into topics and finds the best
 pages in your books for each one. You get a study page with explanations, page citations and a quiz. While the video
-plays, the explanation, book page and transcript follow along. It also finds articles worth reading next.
+plays, the explanation, book page and transcript follow along. Drag the bar between them to give the video or the book page more
+room. It also finds articles worth reading next.
 
 **Learn from code.** Paste a public GitHub link. The app works out which engineering ideas the project depends on and shows:
 - the pages you already own that explain them
@@ -32,6 +33,17 @@ talks and study topics you already have on the same subject, and can look for mo
 its source. Choose an answer, or write your own and have Claude mark it. Questions come back at growing intervals.
 
 **See where you stand.** Progress shows weak concepts, coverage of 125 concepts in 16 subjects, pages read per week and what to study next.
+Mark anything finished, or "Not now" to set it aside without losing your place.
+
+## labukDB Lab
+
+[labukDB](https://github.com/codelabuk/labukDB) is my own Delta Lake and Iceberg engine, written from scratch in Java. This app uses it for
+real work, and the Lab tab is where I test it:
+
+- **Query** labukDB alone, or run the same SQL on labukDB, DuckDB and SQLite and compare the answers.
+- **See how it runs** as a graph of the steps labukDB took, with the slowest one marked.
+- **Benchmark** all three on 10 thousand, 100 thousand or a million rows.
+- **Check** 83 SQL queries against DuckDB and SQLite. labukDB does not pass them all yet; the Lab lists what fails and which answers are wrong.
 
 ## How it works
 
@@ -66,8 +78,7 @@ flowchart LR
   line it quotes is not in the file. A suggested title is dropped if no catalogue knows it.
   Articles are opened first, and Claude chooses only from pages whose text was really there.
 - **Two engines answer the same SQL.** Progress asks labukDB and SQLite the same questions and compares. If they differ, the page shows
-  SQLite's answer and records an issue, so daily use also tests labukDB. The labukDB Lab adds DuckDB: compare any query, or benchmark
-  all three on up to a million rows, or see the steps labukDB took as a graph.
+  SQLite's answer and records an issue, so daily use also tests labukDB.
 - **Outside text is treated as data.** Claude gets no tools when it reads transcripts or repositories, and repository code is
   never installed or run.
 

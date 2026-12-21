@@ -13,6 +13,7 @@ citations, quizzes and notes. Everything runs on this computer at http://127.0.0
 - `resources/`, `notes/` and `data/` are private: git ignores them, so back them up yourself.
 - `notes/studies/*.md` are the study pages and `notes/mine/*.md` are your own notes. Plain Markdown; edit them freely.
 - Reader keys: arrows turn pages, B bookmarks, F hides the menus. Video keys: arrows skip 10 seconds, K plays or pauses.
+- In Watch mode, drag the bar beside the video to resize it. Double-click the bar for the usual size. The browser remembers it.
 - Repos: paste a public GitHub link. The code is read as text and never run. Parts of it, and matching book pages, go to Claude on
   your plan. Suggested titles are checked in OpenAlex or Open Library, and only openly free PDFs can be added (to `resources/Papers` or
   `resources/Free Books`). Results are kept in `data/library.db` and a copy of the code and recent commits in `data/repos/`.
