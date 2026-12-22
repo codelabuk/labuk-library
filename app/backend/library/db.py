@@ -47,7 +47,6 @@ create table if not exists gists(text text primary key, v blob);
 -- What labukDB has been sent, and where its answers differed from SQLite's.
 create table if not exists lake_rows(tbl text, key text, hash text, primary key(tbl, key)) without rowid;
 create table if not exists engine_issues(id text primary key, name text, sql text, what text, labukdb text, sqlite text, first real, last real, times int);
-create table if not exists lab_runs(id integer primary key, at real, size text, build real, results text);
 create virtual table if not exists vocab using fts5vocab(pages, 'row');
 """
 

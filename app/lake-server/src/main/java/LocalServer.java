@@ -41,14 +41,13 @@ public class LocalServer {
             this.allocator = allocator;
         }
 
-        /** "sql", "trace", "compact" or "vacuum", each with a small JSON body. Answers with one block of text. */
+        /** "sql", "compact", "vacuum" or "memory", each with a small JSON body. Answers with one block of text. */
         @Override
         public void doAction(CallContext context, Action action, StreamListener<Result> listener) {
             try {
                 JsonNode body = JSON.readTree(action.getBody());
                 String answer = switch (action.getType()) {
                     case "sql" -> sql(body);
-                    case "trace" -> trace(body);
                     case "compact" -> String.valueOf(new Compactor().compact(Path.of(body.get("table").asText()), strings(body.get("partition")), allocator));
                     case "vacuum" -> String.valueOf(new Vacuum().vacuum(Path.of(body.get("table").asText()), Duration.ofDays(body.get("days").asLong())).size());
                     case "memory" -> String.valueOf(allocator.getAllocatedMemory());
@@ -78,11 +77,6 @@ public class LocalServer {
                 System.setOut(screen);
             }
             return printed.toString(StandardCharsets.UTF_8);
-        }
-
-        /** The same as "sql", with every step written down. Holds the same lock, so no other query is mixed in. */
-        private static synchronized String trace(JsonNode body) throws Exception {
-            return Watch.trace(JSON, () -> sql(body));
         }
 
         /** A write whose command holds "mergeKeys" is an upsert by those columns; every other write is labukDB's own append. */

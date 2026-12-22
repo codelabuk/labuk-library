@@ -1,4 +1,4 @@
-"""The reading list: links from Engineering Vault, articles found for videos, repositories and chapters, and your own.
+"""The reading list: links first imported from Engineering Vault, articles found for videos, repositories and chapters, and your own.
 It also finds which of them, and which talks, go with the chapter being read."""
 import json
 import re
@@ -7,7 +7,6 @@ import time
 from collections import Counter
 
 from . import articles, commits, repos, semantic, studies
-from .config import VAULT
 from .db import connect, log_event, rows
 
 _lock = threading.Lock()
@@ -29,14 +28,9 @@ def add(con, items, source, ref="", subject=None):
 
 
 def sync():
-    """Bring in what the vault, the videos and the repositories already hold. Safe to run again."""
+    """Bring in what the videos and the repositories already hold. Safe to run again.
+    The first 466 links came from Engineering Vault once; they are kept here with source 'vault'."""
     with connect() as con:
-        if VAULT.exists():
-            text = VAULT.read_text("utf8")
-            for cat in json.loads(text[text.index("["):text.rindex("]") + 1]):
-                for group in cat["subgroups"]:
-                    add(con, [{"url": i["url"], "title": i["text"]} | {"topic": group.get("subtitle") or ""} for i in group["items"]
-                              if i.get("url") and "youtu" not in i["url"]], "vault", subject=cat["title"].split("—")[0].strip())
         pages = {s["video"]: s["slug"] for s in studies.all_studies()}
         for r in con.execute("select video_id, data from articles").fetchall():
             if r["video_id"] in pages:

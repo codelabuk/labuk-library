@@ -119,6 +119,8 @@ def run(report=print):
         return
     if sys.platform == "win32":  # stay out of the way of whatever else is open
         ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)
+    elif hasattr(os, "nice"):
+        os.nice(10)
     report(f"Reading {total} pages for meaning. This is the slow part, once per book")
     t0, done = time.time(), 0
     for b in todo:

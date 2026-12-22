@@ -104,7 +104,7 @@ def waiting():
 
 
 def run(report=print):
-    """One run at a time, whether it was started by the app or by index-books.cmd."""
+    """One run at a time, whether it was started by the app or by index_books.py."""
     with socket.socket() as only:
         try:
             only.bind(("127.0.0.1", 8320))  # released by Windows even if this process is killed

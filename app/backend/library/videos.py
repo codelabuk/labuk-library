@@ -1,5 +1,4 @@
 """YouTube link -> transcript -> topics -> matched book pages -> a study page in Markdown."""
-import json
 import re
 import shutil
 import time
@@ -7,7 +6,7 @@ from pathlib import Path
 
 from . import search, semantic, studies
 from .claude import ask
-from .config import DATA, STUDIES, VAULT
+from .config import DATA, STUDIES
 from .db import connect, log_event, rows
 
 ID = re.compile(r"(?:v=|youtu\.be/|/shorts/|/embed/|/live/)([\w-]{11})(?![\w-])")
@@ -17,24 +16,6 @@ TOPIC_SECONDS = 300
 def video_id(url):
     m = ID.search(url) or re.fullmatch(r"([\w-]{11})", url.strip())
     return m[1] if m else None
-
-
-def import_vault():
-    """Bring in the YouTube links already collected in Engineering Vault."""
-    if not VAULT.exists():
-        return 0
-    text = VAULT.read_text("utf8")
-    data = json.loads(text[text.index("["):text.rindex("]") + 1])
-    added = 0
-    with connect() as con:
-        for cat in data:
-            for group in cat["subgroups"]:
-                for item in group["items"]:
-                    if "youtu" in (item.get("url") or "") and (vid := video_id(item["url"])):
-                        added += con.execute(
-                            "insert or ignore into videos(id,title,shelf,source,added) values(?,?,?,'vault',?)",
-                            (vid, item["text"].strip(), cat["title"].split("—")[0].strip(), time.time())).rowcount
-    return added
 
 
 def parse_vtt(text):

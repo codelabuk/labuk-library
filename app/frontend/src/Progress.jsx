@@ -50,9 +50,15 @@ export function Progress() {
       return r.to ? <a className="line" key={r.id} href={r.to}>{line}</a> : <p className="line" key={r.id}>{line}</p>
     })}
 
-    <p className="meta small">{full.data ? full.data.engine.on ? 'labukDB answered this page.' : 'SQLite answered this page, because labukDB did not start.' : full.error ? 'SQLite answered this page.' : 'Asking labukDB…'} Test it in the <a href="#/lab">labukDB Lab</a>.</p>
+    <p className="meta small">{full.data ? full.data.engine.on ? 'labukDB answered this page.' : 'SQLite answered this page, because labukDB did not start.' : full.error ? 'SQLite answered this page.' : 'Asking labukDB…'} labukDB is tested further in labukDB Lab, a separate project.</p>
+    {full.data?.engine.on && <details className="unfold"><summary>The queries behind this page, and the Delta logs</summary><Engine e={full.data.engine} /></details>}
   </main>
 }
+
+const Engine = ({ e }) => <><ul className="issues">{e.questions.map(q => <li key={q.name}><b><em className={q.ok ? 'is-right' : 'is-wrong'}>{q.ok ? '✓ Same' : '✗ Failed'}</em> {q.name}</b>
+  <small>{q.uses && q.uses + ', '}{plural(q.rows, 'row')}, {q.ms} ms</small>{q.what && <p>{q.what}</p>}<code>{q.sql}</code></li>)}</ul>
+  <div className="logs">{e.tables.map(t => <div key={t.name}><h3>{t.name} <small>{plural(t.rows, 'row')}</small></h3>
+    <ol className="log">{t.log.map(v => <li key={v.version}><b>{String(v.version).padStart(5, '0')}.json</b> {v.operation}{v.added > 0 && <i className="ad"> + {plural(v.added, 'file')}</i>}{v.removed > 0 && <i className="rm"> − {plural(v.removed, 'file')}</i>}</li>)}</ol></div>)}</div></>
 
 const Score = ({ w }) => <a href={`#/concept/${w.slug}`} style={hue(w.group)}><b><Dot of={w.group} />{w.name}</b><Bar done={w.score} of={1} />
   <span>{pct(w.score)}, {plural(w.answers, 'answer')}{w.was != null && w.was !== w.score && `, was ${pct(w.was)} a week ago`}</span></a>

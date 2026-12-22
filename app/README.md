@@ -3,8 +3,8 @@
 Paste a YouTube link and get a study page that explains the talk using the books in `resources/`, with clickable page
 citations, quizzes and notes. Everything runs on this computer at http://127.0.0.1:8321.
 
-**Start:** double-click `start.cmd`. Close its window to stop.
-**Added, moved or renamed PDFs?** Open Books and click "Add them". Running `index-books.cmd` does the same.
+**Start:** `python start.py` in this folder (Windows, macOS or Linux). Press Ctrl+C to stop.
+**Added, moved or renamed PDFs?** Open Books and click "Add them". `python index_books.py` does the same.
 
 ## Where things live
 - `resources/<shelf>/*.pdf` are the books and papers. Each folder is a shelf. Study pages link to these paths, so if you
@@ -22,18 +22,15 @@ citations, quizzes and notes. Everything runs on this computer at http://127.0.0
 - History questions (`timeline.py`) cover the latest 300 commits. Claude picks up to six from the list, reads those changes, and must quote a
   line from each commit it names.
 - Articles (`articles.py`) come from Hacker News search and from Claude's suggestions. Each page is opened before it can be chosen.
-- The reading list (`links.py`) is filled from `vault-data.js` of Engineering Vault, from articles found for videos, repos and chapters, and
-  from links you add. "Related" in the reader matches titles on this computer; only "Find articles on the web" uses Claude.
+- The reading list (`links.py`) is filled from articles found for videos, repos and chapters, and from links you add. The first videos and
+  articles were imported once from Engineering Vault and are now kept in `data/library.db`; the app no longer reads the vault. "Related" in the reader matches titles on this computer; only "Find articles on the web" uses Claude.
 - Every book, video and repo is not started, in progress or finished (`status.py`). You set it; a book also joins Keep reading by itself
   after three pages stayed open for eight seconds. "Not now" keeps your place and notes, and holds back its questions.
 - Questions (`quiz.py`) about books, articles and repos are in `data/library.db`; those about videos are in their study page. One that cannot
   quote its source is dropped.
 - Progress (`progress.py`, `lake.py`) keeps seven Delta tables in `data/lake/` through labukDB.
-- labukDB Lab (`lab.py`) runs your SQL on labukDB, DuckDB and SQLite, times all three on up to a million rows, and lists what labukDB gets wrong.
-  labukDB and DuckDB read the same Parquet files. Its sample and benchmark tables are in `data/lab/`; delete that folder to have them made again.
-  "Show how it runs" draws the steps of a query (`flow.py`, `Flow.jsx`). `app/lake-server/src/main/java/Watch.java` records them as a Java agent,
-  so labukDB needs no change for it.
-  Add queries to `CHECKS` or `BENCH`; take a line out of `KNOWN` once you have fixed it.
+- Progress shows labukDB's answers to its seven queries and each table's Delta log under "The queries behind this page".
+  Deeper testing is in the separate labukDB Lab project, which reads `data/lake/` read-only.
 - `notes/archive/*.md` are the study pages you archived. Restore them from Videos, Archived.
   Deleted pages leave a copy in `data/deleted-studies/`, and rebuilt ones in `data/replaced-studies/`.
 - `data/` holds the search index, covers and learning history. The index can be rebuilt; the quiz schedule, bookmarks and history cannot.
@@ -44,10 +41,10 @@ citations, quizzes and notes. Everything runs on this computer at http://127.0.0
 - `app/backend/library/search.py` has the `CONCEPTS` list. Add a line (name, subject, search words) to add a concept.
 
 ## Setting up on another machine
-1. `cd app/backend`, `uv venv --python 3.13 .venv`, `uv pip install --python .venv/Scripts/python.exe -r requirements.txt`
+1. `cd app/backend`, `uv venv --python 3.13 .venv`, `uv pip install -r requirements.txt`
 2. `cd app/frontend`, `npm install`, `npm run build`
-3. Run `index-books.cmd` (two minutes for text, then about half an hour for meaning; you can use the app meanwhile), then `start.cmd`
-4. For labukDB in Progress and the Lab (optional, needs Java 17 and Maven):
+3. Run `python index_books.py` (two minutes for text, then about half an hour for meaning; you can use the app meanwhile), then `python start.py`
+4. For labukDB in Progress (optional, needs Java 17 and Maven):
    - In your labukDB checkout: `mvn install -DskipTests -pl labukdb-flight,labukdb-cli -am` puts labukDB in your local Maven cache
    - In `app/lake-server`: `mvn package` collects it and its dependencies (about 100 MB) into `target/`
 

@@ -53,13 +53,8 @@ def create(name):
     (log / f"{0:020}.json").write_text("\n".join(json.dumps(a) for a in actions) + "\n", "utf8", newline="\n")
 
 
-def extra():
-    """The Lab's own tables, by name."""
-    return {p.parents[1].name: p.parents[1] for p in (DATA / "lab" / "tables").glob("[!.]*/_delta_log/%020d.json" % 0)}
-
-
 def places():
-    return {n: LAKE / n for n in TABLES} | extra()
+    return {n: LAKE / n for n in TABLES}
 
 
 def catalog():
@@ -81,9 +76,8 @@ def client():
         (home / ".labukdb").mkdir(parents=True, exist_ok=True)
         catalog()
         out = open(DATA / "labukdb.log", "w", encoding="utf8")
-        watch = LABUKDB / "labuk-watch.jar"  # sees labukDB's operators run, for the Lab
         _server = subprocess.Popen(
-            ["java", *([f"-javaagent:{watch}"] if watch.exists() else []), "--add-opens=java.base/java.nio=org.apache.arrow.memory.core,ALL-UNNAMED", "-Xmx512m",
+            ["java", "--add-opens=java.base/java.nio=org.apache.arrow.memory.core,ALL-UNNAMED", "-Xmx512m",
              f"-Duser.home={home}", "-cp", os.pathsep.join([str(LABUKDB / "classes"), str(LABUKDB / "lib" / "*")]),
              "LocalServer", str(PORT)],
             stdin=subprocess.PIPE, stdout=out, stderr=out, cwd=DATA)
@@ -174,12 +168,24 @@ def ask(c, sql, version=None):
 
 
 def same(a, b, ordered):
-    """Equal answers, allowing for floating point and, without ORDER BY, for any order."""
+    """Equal answers, allowing for floating point and, without ORDER BY, for any order.
+    Numbers are compared with a tolerance, not rounded: 0.5039375 and 0.5039374999999999 round to different sixth decimals."""
+    import math
+
     def tidy(r):
         seen = {k: cell(v) if isinstance(v, str) else v for k, v in r.items()}  # the print-out does not say which numbers were text
-        return tuple((k, round(float(v), 6) if isinstance(v, (int, float)) else "" if v is None else str(v)) for k, v in sorted(seen.items()))
+        return tuple((k, float(v) if isinstance(v, (int, float)) else "" if v is None else str(v)) for k, v in sorted(seen.items()))
+
+    def close(x, y):
+        return len(x) == len(y) and all(k == j and (math.isclose(v, w, rel_tol=1e-9, abs_tol=1e-9) if isinstance(v, float) and isinstance(w, float) else v == w)
+                                        for (k, v), (j, w) in zip(x, y))
     a, b = [tidy(r) for r in a], [tidy(r) for r in b]
-    return a == b if ordered else sorted(a, key=repr) == sorted(b, key=repr)
+    if len(a) != len(b):
+        return False
+    if not ordered:  # sort on a coarse key, so values a hair apart land in the same place
+        key = lambda r: repr(tuple((k, round(v, 4) if isinstance(v, float) else v) for k, v in r))
+        a, b = sorted(a, key=key), sorted(b, key=key)
+    return all(close(x, y) for x, y in zip(a, b))
 
 
 def note(con, name, sql, what, mine, theirs):

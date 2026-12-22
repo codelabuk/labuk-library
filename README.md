@@ -35,15 +35,14 @@ its source. Choose an answer, or write your own and have Claude mark it. Questio
 **See where you stand.** Progress shows weak concepts, coverage of 125 concepts in 16 subjects, pages read per week and what to study next.
 Mark anything finished, or "Not now" to set it aside without losing your place.
 
-## labukDB Lab
+## labukDB inside
 
-[labukDB](https://github.com/codelabuk/labukDB) is my own Delta Lake and Iceberg engine, written from scratch in Java. This app uses it for
-real work, and the Lab tab is where I test it:
+[labukDB](https://github.com/codelabuk/labukDB) is my own Delta Lake and Iceberg engine, written from scratch in Java. This app keeps its
+learning history in seven Delta tables through labukDB, and asks labukDB and SQLite the same questions on every visit to Progress. When
+the answers differ, the issue is written down, so daily use keeps testing the engine.
 
-- **Query** labukDB alone, or run the same SQL on labukDB, DuckDB and SQLite and compare the answers.
-- **See how it runs** as a graph of the steps labukDB took, with the slowest one marked.
-- **Benchmark** all three on 10 thousand, 100 thousand or a million rows.
-- **Check** 83 SQL queries against DuckDB and SQLite. labukDB does not pass them all yet; the Lab lists what fails and which answers are wrong.
+Deeper testing, with DuckDB comparisons, benchmarks, 83 SQL checks and a graph of how each query runs, lives in a separate project,
+labukDB Lab. It reads this app's tables read-only.
 
 ## How it works
 
@@ -84,12 +83,12 @@ flowchart LR
 
 ## Running it
 
-It is set up for Windows. You need Python 3.13 with [uv](https://docs.astral.sh/uv/), Node.js and Git. Claude Code is needed for written
-pages and everything under Repos. Java 17 and Maven are needed only for labukDB, in Progress and the Lab.
+It runs on Windows, macOS and Linux, though only Windows is tested so far. You need Python 3.13 with [uv](https://docs.astral.sh/uv/), Node.js and Git. Claude Code is needed for written
+pages and everything under Repos. Java 17 and Maven are needed only for labukDB, in Progress.
 
 1. Put your PDFs in `resources/<shelf name>/`.
 2. Follow the setup steps in [app/README.md](app/README.md).
-3. Double-click `app/start.cmd` and open http://127.0.0.1:8321.
+3. Run `python app/start.py`. It opens http://127.0.0.1:8321 when it is ready.
 
 Reading, notes, quizzes and quick drafts work without Claude.
 
@@ -117,3 +116,7 @@ Books, notes and history are otherwise kept on your computer. `resources/`, `not
 - Pages count as read after eight seconds on screen, so Progress is an estimate.
 - Code reviews cover up to eight important files. Treat the findings as leads to check.
 
+
+## Licence
+
+The code is Apache 2.0, see [LICENSE](LICENSE). It covers this repository only, not the books, papers or notes you use with it.
