@@ -51,12 +51,12 @@ const VERDICT = { right: 'Right.', partly: 'Partly right.', wrong: 'Not quite.' 
 function Round({ path, of, how, more }) {
   const { data, error } = useApi(path)
   const [i, setI] = useState(0), [pick, setPick] = useState(null), [result, setResult] = useState(null), [text, setText] = useState('')
-  const [score, setScore] = useState(0), [fail, setFail] = useState(''), [waiting, setWaiting] = useState(false), [list, setList] = useState(false)
+  const [score, setScore] = useState(0), [marks, setMarks] = useState([]), [fail, setFail] = useState(''), [waiting, setWaiting] = useState(false), [list, setList] = useState(false)
   const next = useRef()
   useEffect(() => { if (result) next.current?.focus({ preventScroll: true }) }, [result])
   if (!data) return <Status error={error} />
   const card = data.cards[i], total = data.cards.length
-  const told = (r) => { setWaiting(false); setResult(r); if (r.right) setScore(s => s + 1) }
+  const told = (r) => { setWaiting(false); setResult(r); setMarks(m => [...m, r.verdict]); if (r.right) setScore(s => s + 1) }
   const wrong = (e) => { setWaiting(false); setPick(null); setFail(e.message) }
   const choose = (n) => { setPick(n); setFail(''); api(`/review/${card.id}`, 'POST', { choice: n }).then(told, wrong) }
   const check = (e) => { e.preventDefault(); setFail(''); setWaiting(true); api(`/review/${card.id}/write`, 'POST', { text }).then(told, wrong) }
@@ -69,8 +69,10 @@ function Round({ path, of, how, more }) {
       {of && total > 0 && <a className="button" {...outside(data.cards[0].to)}>Back to the source</a>}<a className="button" href="#/progress">See your progress</a></p></>
   const writing = how === 'write' && !list && pick === null
   return <>
-    <p className="meta">Question {i + 1} of {total}, from <a {...outside(card.to)}>{card.title}</a></p>
-    <h1>{card.q}</h1>
+    <header className="ask">
+      <div className="dots" aria-hidden="true">{data.cards.map((c, n) => <i key={c.id} className={marks[n] || (n === i ? 'now' : '')} />)}</div>
+      <p>Question {i + 1} of {total}, from <a {...outside(card.to)}>{card.title}</a></p>
+      <h1>{card.q}</h1></header>
     {writing ? <form onSubmit={check} className="write">
       <textarea aria-label="Your answer" value={text} disabled={waiting || !!result} onChange={e => setText(e.target.value)} maxLength={4000} placeholder="Explain it as you would in an interview" />
       {!result && <div className="pair"><button className="main" disabled={waiting || text.trim().length < 3}>{waiting ? 'Claude is reading your answer…' : 'Check my answer'}</button>

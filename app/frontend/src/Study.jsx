@@ -66,6 +66,7 @@ export default function Study({ slug, at }) {
   const [now, setNow] = useState(-1), [playing, setPlaying] = useState(false), [rate, setRate] = useKept('speed', 1)
   const [split, setSplit] = useKept('watch-split', SPLIT)
   const [read, setRead] = useState([]), [away, setAway] = useState(false), [shut, setShut] = useState(false)
+  const [tone, setTone] = useKept('read-tone', ''), [size, setSize] = useKept('read-size', 18), [focus, setFocus] = useState(false)
   const yt = useRef(), stage = useRef(), side = useRef(), touched = useRef(0), note = useRef(null)
   const { job, start, busy } = useBuild(j => { if (j.state === 'done') { reload(); more.reload() } })
   const video = s?.video, more = useApi(video && `/videos/${video}/articles`), find = useJob(more.reload)
@@ -85,11 +86,28 @@ export default function Study({ slug, at }) {
   useEffect(() => { if (playing) { setShut(false); yt.current?.('setPlaybackRate', rate) } }, [playing, rate])
   useEffect(() => { // the written page keeps a small player in the corner once the big one is out of sight
     if (!stage.current) return
-    const io = new IntersectionObserver(([e]) => setAway(!e.isIntersecting), { rootMargin: '-60px 0px 0px' })
+    const io = new IntersectionObserver(([e]) => setAway(!e.isIntersecting), { rootMargin: '-64px 0px 0px' })
     io.observe(stage.current)
     return () => io.disconnect()
   }, [video])
   const body = useMemo(() => s?.sections.map(x => <Body key={x.start} text={x.body} />), [s])
+  const reading = mode === 'read', [spot, setSpot] = useState(0)
+  useEffect(() => { // which topic is being read, kept so the page reopens there
+    if (!reading || !s) return
+    const see = () => {
+      const i = Math.max(0, s.sections.findLastIndex((_, i) => document.getElementById(`s${i}`)?.getBoundingClientRect().top < window.innerHeight / 3))
+      setSpot(i); localStorage.setItem('read-at:' + slug, i)
+    }
+    const i = at == null ? Number(localStorage.getItem('read-at:' + slug)) || 0 : 0
+    if (i > 0) document.getElementById(`s${i}`)?.scrollIntoView()
+    const t = setTimeout(() => window.addEventListener('scroll', see, { passive: true }), 300)
+    setSpot(i)
+    return () => { clearTimeout(t); window.removeEventListener('scroll', see) }
+  }, [s?.slug, reading])
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-focus', focus && reading)
+    return () => document.documentElement.removeAttribute('data-focus')
+  }, [focus, reading])
   const current = s ? s.sections.findLastIndex(x => now >= x.start) : -1
   const seek = (t) => { yt.current?.('seekTo', Math.max(0, t), true); yt.current?.('playVideo'); setNow(Math.max(0, t)) }
   const play = () => yt.current?.(playing ? 'pauseVideo' : 'playVideo')
@@ -109,6 +127,7 @@ export default function Study({ slug, at }) {
       if (!s || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return
       const step = { ArrowLeft: -10, ArrowRight: 10 }[e.key]
       if (step && now >= 0) { e.preventDefault(); seek(now + step) }
+      if (e.key === 'Escape') setFocus(false)
       if (e.key === 'k' || (e.key === ' ' && mode === 'watch' && !/BUTTON|SUMMARY|^A$/.test(e.target.tagName))) { e.preventDefault(); play() }
     }
     window.addEventListener('keydown', key)
@@ -140,11 +159,18 @@ export default function Study({ slug, at }) {
     {find.job?.state === 'failed' && <p className="bad" role="alert">{find.job.step}</p>}</div>
   const notes = <Note key={slug} kind="study" slug={slug} initial={note.current ?? s.note} onText={t => { note.current = t }} placeholder="What would you tell a colleague about this?" />
 
-  return <div className={watching ? 'study watching' : 'study'} style={{ '--split': `${split}%` }} onClick={e => { const b = e.target.closest('button.cite'); if (b) show(+b.dataset.n) }}>
+  const words = s.sections.reduce((n, x, i) => read.includes(i) ? n : n + x.body.split(/\s+/).length, 0)
+  return <div className={watching ? 'study watching' : `study reading ${tone}`} style={{ '--split': `${split}%`, '--read': `${size}px` }} onClick={e => { const b = e.target.closest('button.cite'); if (b) show(+b.dataset.n) }}>
+    {!watching && <nav className="toc" aria-label="Contents">
+      <p>{read.length} of {s.sections.length} understood{words > 0 && ` · about ${Math.max(1, Math.round(words / 200))} min left`}</p>
+      {s.sections.map((x, i) => <button key={x.start} className={i === spot ? 'on' : ''} aria-current={i === spot || undefined}
+        onClick={() => document.getElementById(`s${i}`).scrollIntoView({ behavior: 'smooth' })}><i aria-hidden="true">{read.includes(i) ? '✓' : ''}</i>{x.title}</button>)}</nav>}
+    {!watching && focus && <button className="unfocus" onClick={() => setFocus(false)}>Show menus</button>}
     <main>
       <header className="study-head">
         <div className="head-row"><a href="#/">Studies</a>
-          <Pick label="View" value={mode} set={change} options={[['watch', 'Watch'], ['read', 'Read']]} />
+          <Pick label="View" value={mode} set={(m) => m === 'practice' ? go(`/review/video/${slug}`) : change(m)}
+            options={[['watch', 'Watch'], ['read', 'Read'], ...(s.quiz.length ? [['practice', 'Practice']] : [])]} />
           <Manage video={s.video} title={s.title} page busy={busy} build={w => start(s.video, w, true)} done={() => go('/')} /></div>
         <h1>{s.title}</h1>
         <p className="meta">{[s.channel, s.duration && clock(s.duration), plural(s.citations.length, 'citation'), plural(new Set(s.citations.map(c => c.path)).size, 'book')].filter(Boolean).join(', ')}</p>
@@ -158,9 +184,6 @@ export default function Study({ slug, at }) {
         <div className={mini ? 'stage mini' : 'stage'} ref={stage}><div className="screen">
           <Player key={s.video} id={s.video} title={s.title} api={yt} onInfo={onInfo} />
           {mini && <button className="shut" aria-label="Close the small player" onClick={() => { yt.current?.('pauseVideo'); setShut(true) }}>×</button>}</div></div>
-        {!watching && <nav aria-label="Topics">{s.sections.map((x, i) => <button key={x.start} className={i === current ? 'on' : ''} aria-current={i === current || undefined}
-          onClick={() => document.getElementById(`s${i}`).scrollIntoView({ behavior: 'smooth' })}>
-          <span>{clock(x.start)}</span>{x.title}{read.includes(i) && <b aria-label="read">✓</b>}</button>)}</nav>}
       </div>
       {watching && <div className="deck">
         <div className="line-of" role="group" aria-label="Topics in this video">{s.sections.map((x, i) => {
@@ -184,6 +207,11 @@ export default function Study({ slug, at }) {
     </main>
     {watching && <Divider value={split} set={setSplit} />}
     <aside ref={side} onWheel={() => { touched.current = Date.now() }} onTouchMove={() => { touched.current = Date.now() }}>
+      {!watching && <div className="comfort">
+        <Pick label="Page colour" value={tone} set={setTone} options={[['', 'Auto'], ['paper', 'Paper'], ['soft', 'Soft'], ['night', 'Night']]} />
+        <div className="pair"><button aria-label="Smaller text" disabled={size <= 16} onClick={() => setSize(size - 1)}>A−</button>
+          <button aria-label="Larger text" disabled={size >= 24} onClick={() => setSize(size + 1)}>A+</button>
+          <button aria-pressed={focus} onClick={() => setFocus(!focus)}>Focus</button></div></div>}
       <div className="tabs" role="tablist">{tabs.map(([k, label]) =>
         <button key={k} role="tab" aria-selected={open === k} onClick={() => { touched.current = 0; setTab(k) }}>{label}</button>)}</div>
       {open === 'now' && <div className="now" key={current}>
