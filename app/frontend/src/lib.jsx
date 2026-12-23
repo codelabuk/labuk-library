@@ -144,3 +144,29 @@ export function Note({ kind, slug, initial, placeholder, onText }) {
     }} />
   </div>
 }
+
+// Drawn covers for studies: the same study always gets the same picture.
+const INKS = [['#0f9d8a', '#1b4fbf'], ['#7a3fd1', '#d9467a'], ['#e8722c', '#c0306b'], ['#1877c9', '#16a0a8']]
+const five = [0, 1, 2, 3, 4]
+const SHAPES = [
+  <><path d="M40 40h240l-90 70v50l-60 20v-70z" fill="none" stroke="#fff" strokeWidth="3" />{[0, 1, 2, 3, 4, 5].map(i => <circle key={i} cx={70 + i * 36} cy="22" r={5 + i % 3 * 2} fill="#fff" opacity=".7" />)}</>,
+  five.map(i => <g key={i}><path d={`M0 ${40 + i * 28}C80 ${10 + i * 28} 150 ${80 + i * 28} 320 ${30 + i * 28}`} fill="none" stroke="#fff" strokeWidth="3" opacity={.25 + i * .15} /><circle cx={50 + i * 55} cy={46 + i * 24} r="7" fill="#fff" /></g>),
+  five.map(i => { const y = 35 + i * 36, to = 35 + (i * 3 + 1) % 5 * 36; return <g key={i} fill="#fff"><path d={`M60 ${y}C160 ${y} 160 ${to} 260 ${to}`} fill="none" stroke="#fff" strokeWidth="2.5" opacity=".65" /><rect x="34" y={y - 11} width="26" height="22" rx="5" /><rect x="260" y={y - 11} width="26" height="22" rx="5" opacity=".8" /></g> }),
+  [0, 1, 2, 3, 4, 5].map(i => <rect key={i} x={30 + i * 44} y={130 - i * 18} width="36" height={30 + i * 18} rx="6" fill="#fff" opacity={.35 + i * .11} />),
+]
+export const Art = ({ seed }) => {
+  const n = [...seed].reduce((h, c) => (h * 33 + c.charCodeAt(0)) >>> 0, 5381), [a, b] = INKS[(n >>> 2) % 4]
+  return <svg className="art" viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style={{ background: `linear-gradient(135deg, ${a}, ${b})` }}>{SHAPES[n % 4]}</svg>
+}
+
+/** After 25 minutes of studying with the page in view, offer a short break. */
+export function Breather({ on }) {
+  const [off, setOff] = useKept('breaks-off', false), [due, setDue] = useState(false), seen = useRef(0)
+  useEffect(() => {
+    if (off) return
+    const t = setInterval(() => { if (!document.hidden && on && ++seen.current >= 25 * 6) { seen.current = 0; setDue(true) } }, 10000)
+    return () => clearInterval(t)
+  }, [on, off])
+  return due && !off && <div className="breather" role="status"><p><b>25 minutes in.</b> Stand up for five?</p>
+    <button className="main" onClick={() => setDue(false)}>OK</button><button onClick={() => setOff(true)}>Turn these off</button></div>
+}
