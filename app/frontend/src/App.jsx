@@ -225,6 +225,21 @@ function Reader({ id, at, page: asked, terms }) {
     else go(address(p).slice(1))
   }
   const seen = useCallback((p) => setPage(p), [])
+  useEffect(() => { // while reading, the site header slides away; scrolling up brings it back
+    const root = document.documentElement, bar = document.querySelector('.bar')
+    const size = new ResizeObserver(() => root.style.setProperty('--bar', `${bar.offsetHeight}px`)) // it wraps onto two lines on a phone
+    if (bar) size.observe(bar)
+    let last = scrollY
+    const move = () => {
+      const y = scrollY, step = y - last
+      if (Math.abs(step) < 8) return
+      last = y
+      if (Math.abs(step) > 600) return // a jump to a page, not reading
+      root.toggleAttribute('data-tuck', step > 0 && y > 200)
+    }
+    addEventListener('scroll', move, { passive: true })
+    return () => { size.disconnect(); removeEventListener('scroll', move); root.removeAttribute('data-tuck'); root.style.removeProperty('--bar') }
+  }, [])
   useEffect(() => { // scrolling keeps the address right without filling the history
     if (!to) return
     const t = setTimeout(() => { if (location.hash.startsWith(`#/book/${id}`)) history.replaceState(null, '', address(page)) }, 250)

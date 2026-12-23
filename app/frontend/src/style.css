@@ -678,3 +678,15 @@ h1 .dot { width: 18px; height: 18px; margin-right: 14px; vertical-align: 4px }
   .stage-front::after { background: linear-gradient(90deg, #12132a 30%, rgb(18 19 42 / .4)) }
   .watching > main { max-height: none }
 }
+
+/* Reading: a slim toolbar joined to the top, and a header that steps aside while you scroll down. */
+.bar { transition: transform .2s }
+[data-tuck] .bar { transform: translateY(-100%) }
+.reader { --top: var(--bar, 64px) }
+[data-tuck] .reader, [data-focus] .reader { --top: 0px }
+.reader > aside { top: var(--top); height: calc(100vh - var(--top)); transition: top .2s, height .2s }
+.reader .tools { top: var(--top); width: auto; max-width: none; justify-content: flex-end; gap: 2px; margin: -12px calc(-1 * clamp(12px, 4vw, 60px)) 14px;
+  padding: 4px clamp(12px, 2vw, 24px); border-radius: 0; box-shadow: none; border-bottom: 1px solid var(--line); transition: top .2s }
+.reader .tools button, .reader .tools form input { min-height: 34px; padding-block: 4px }
+.reader .tools .where { order: -1; flex: 1 1 220px; text-align: left; margin-right: 12px }
+@media (prefers-reduced-motion: reduce) { .bar, .reader > aside, .reader .tools { transition: none } }
