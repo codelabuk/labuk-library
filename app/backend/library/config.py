@@ -12,7 +12,8 @@ COVERS = DATA / "covers"
 DB = DATA / "library.db"
 UI = ROOT / "app" / "frontend" / "dist"
 LAKE = DATA / "lake"  # one Delta table per folder
-LABUKDB = Path(os.environ.get("LABUK_DB", ROOT / "app" / "lake-server" / "target"))  # built by Maven from app/lake-server/pom.xml
+# labukDB's own Flight server, the jar labukDB ships: `mvn install -DskipTests` in your labukDB checkout makes it. Run as it is.
+SERVER_JAR = Path(os.environ.get("LABUKDB_SERVER_JAR", ROOT.parent / "labukDB" / "labukdb-server-app" / "target" / "labukdb-server-app.jar"))
 
 for folder in (RESOURCES, DATA, STUDIES, MY_NOTES, COVERS):
     folder.mkdir(parents=True, exist_ok=True)

@@ -45,11 +45,11 @@ citations, quizzes and notes. Everything runs on this computer at http://127.0.0
 2. `cd app/frontend`, `npm install`, `npm run build`
 3. Run `python index_books.py` (two minutes for text, then about half an hour for meaning; you can use the app meanwhile), then `python start.py`
 4. For labukDB in Progress (optional, needs Java 17 and Maven):
-   - In your labukDB checkout: `mvn install -DskipTests -pl labukdb-flight,labukdb-cli -am` puts labukDB in your local Maven cache
-   - In `app/lake-server`: `mvn package` collects it and its dependencies (about 100 MB) into `target/`
+   - In your labukDB checkout, next to this one: `mvn install -DskipTests`. The app runs labukDB's own Flight server from the jar
+     that makes, `labukdb-server-app/target/labukdb-server-app.jar`, as labukDB ships it. Set `LABUKDB_SERVER_JAR` if your
+     checkout is elsewhere.
 
-   After changing labukDB, stop the app, run both again, then start it. The version used is `labukdb.version` in
-   `app/lake-server/pom.xml`.
+   After changing labukDB, stop the app, run `mvn install -DskipTests` in labukDB again, then start the app.
 
 "Written by Claude" uses the Claude Code command line and your Claude plan. It sends the transcript and the matched
 pages (about five per topic) to Claude. Quick drafts stay entirely local, apart from fetching the captions.

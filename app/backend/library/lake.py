@@ -10,7 +10,7 @@ import time
 import uuid
 from urllib.parse import unquote
 
-from .config import DATA, LABUKDB, LAKE
+from .config import DATA, LAKE, SERVER_JAR
 from .db import rows
 
 PORT = 9447
@@ -65,10 +65,12 @@ def catalog():
 
 
 def client():
+    """A connection to labukDB's own Flight server (LabukDbServerApp, the jar labukDB ships), started here if it is not running. Its
+    actions do the SQL, compaction and vacuum; a write with mergeKeys is its MERGE."""
     import pyarrow.flight as flight
     global _server
-    if not (LABUKDB / "classes" / "LocalServer.class").exists() or not list((LABUKDB / "lib").glob("labukdb-cli*.jar")):
-        raise Trouble("labukDB needs to be built again. Run 'mvn package' in app/lake-server (see app/README.md)")
+    if not SERVER_JAR.exists():
+        raise Trouble(f"labukDB's server is not built: {SERVER_JAR} is missing. Run 'mvn install -DskipTests' in labukDB (see app/README.md)")
     if _server is None or _server.poll() is not None:
         for name in TABLES:
             create(name)
@@ -76,42 +78,48 @@ def client():
         (home / ".labukdb").mkdir(parents=True, exist_ok=True)
         catalog()
         out = open(DATA / "labukdb.log", "w", encoding="utf8")
+        # Arrow is on the classpath, so it is in the unnamed module: naming org.apache.arrow.memory.core only prints a warning.
         _server = subprocess.Popen(
-            ["java", "--add-opens=java.base/java.nio=org.apache.arrow.memory.core,ALL-UNNAMED", "-Xmx512m",
-             f"-Duser.home={home}", "-cp", os.pathsep.join([str(LABUKDB / "classes"), str(LABUKDB / "lib" / "*")]),
-             "LocalServer", str(PORT)],
+            ["java", "--add-opens=java.base/java.nio=ALL-UNNAMED", "-Xmx512m", f"-Duser.home={home}", "-jar", str(SERVER_JAR), str(PORT)],
             stdin=subprocess.PIPE, stdout=out, stderr=out, cwd=DATA)
-        for _ in range(120):
-            if "labukdb ready" in (DATA / "labukdb.log").read_text("utf8", "replace"):
+        for _ in range(240):
+            if "labukdb listening on" in (DATA / "labukdb.log").read_text("utf8", "replace"):
                 break
             if _server.poll() is not None:
-                raise Trouble("labukDB stopped while starting; see data/labukdb.log")
+                raise Trouble("labukDB stopped while starting; see data/labukdb.log. If another labukDB is still running on "
+                              f"port {PORT} from an earlier start, stop that java process first.")
             time.sleep(0.25)
+        else:
+            raise Trouble("labukDB did not start within a minute; see data/labukdb.log")
     return flight.FlightClient(f"grpc://127.0.0.1:{PORT}")
 
 
 def stop():
-    if _server and _server.poll() is None:
-        _server.stdin.close()
-        try:
-            _server.wait(8)
-        except subprocess.TimeoutExpired:
-            _server.kill()
+    """labukDB's server has no way to be asked to stop, so it is ended. The lock is taken first, so no write is cut off halfway."""
+    with _lock:
+        if _server and _server.poll() is None:
+            _server.terminate()
+            try:
+                _server.wait(8)
+            except subprocess.TimeoutExpired:
+                _server.kill()
 
 
 def said(e):
     """The useful part of a Flight error."""
-    return re.split(r"\. gRPC client debug context|\. Detail: ", str(e))[0].removeprefix("Flight returned internal error, with message: ")[:500]
+    text = re.split(r"\. gRPC client debug context|\. Detail: ", str(e))[0]
+    return re.sub(r"^Flight returned [\w ]+ error, with message: ", "", text)[:500]
 
 
 def act(c, kind, **body):
+    import pyarrow as pa
     import pyarrow.flight as flight
     try:
         return b"".join(r.body.to_pybytes() for r in c.do_action(flight.Action(kind, json.dumps(body).encode()), flight.FlightCallOptions(timeout=60))).decode("utf8")
     except flight.FlightTimedOutError as e:  # it is still busy with this one, so the next question gets a new server
         _server.kill()
         raise Trouble("No answer within a minute, so labukDB was stopped. It starts again by itself.") from e
-    except flight.FlightError as e:
+    except (flight.FlightError, pa.ArrowException) as e:  # labukDB sends a refused query as INVALID_ARGUMENT, which pyarrow raises as ArrowInvalid
         raise Trouble(said(e)) from e
 
 
@@ -148,22 +156,18 @@ def cell(text):
 
 
 def ask(c, sql, version=None):
-    """Run SQL in labukDB. Its command line tool prints a heading, a rule and the rows."""
+    """Run SQL with labukDB's "sql" action. Its answer is a SqlResult, {"columnNames": [...], "rows": [[text, ...], ...]}: every value
+    comes as text, so numbers and NULL are read back here."""
     body = {"sql": sql} | ({"version": version} if version is not None else {})
-    lines = act(c, "sql", **body).replace("\r\n", "\n").rstrip("\n").split("\n")
-    count = re.fullmatch(r"(\d+) row\(s\)", lines[-1])
-    at = next((i for i, l in enumerate(lines) if i and re.fullmatch(r"-{3,}", l)), None)
-    if not count or (at is None and int(count[1])):
-        raise Trouble("The answer could not be read: " + " ".join(lines)[:300])
-    if at is None:
-        return []
+    answer = json.loads(act(c, "sql", **body))
+    if not isinstance(answer, dict) or "rows" not in answer:
+        raise Trouble("The answer could not be read: " + str(answer)[:300])
     # Columns of a joined table come back as "t.slug"; every other engine calls that column "slug".
-    names, out = [n.rpartition(".")[2] for n in lines[at - 1].split(" | ")], []
-    for l in lines[at + 1:at + 1 + int(count[1])]:
-        cells = l.split(" | ")
-        if len(cells) != len(names):
-            raise Trouble(f"A row has {len(cells)} values for {len(names)} columns: {l[:200]}")
-        out.append(dict(zip(names, map(cell, cells))))
+    names, out = [n.rpartition(".")[2] for n in answer["columnNames"] or []], []
+    for r in answer["rows"] or []:
+        if len(r) != len(names):
+            raise Trouble(f"A row has {len(r)} values for {len(names)} columns: {' | '.join(map(str, r))[:200]}")
+        out.append(dict(zip(names, map(cell, r))))
     return out
 
 
@@ -270,12 +274,12 @@ def tidy_up(c):
     for name in TABLES:
         for part, n in files(name).items():
             if n >= SMALL_FILES:
-                act(c, "compact", table=str(LAKE / name), partition=json.loads(part))
+                act(c, "compact", tableRoot=str(LAKE / name), partitionValues=json.loads(part))
                 done.append({"table": name, "joined": n})
     stamp = DATA / "lake" / ".vacuumed"
     if not stamp.exists() or time.time() - stamp.stat().st_mtime > 86400:
         for name in TABLES:
-            removed = int(act(c, "vacuum", table=str(LAKE / name), days=KEEP_DAYS))
+            removed = json.loads(act(c, "vacuum", tableRoot=str(LAKE / name), days=KEEP_DAYS))["deletedCount"]
             if removed:
                 done.append({"table": name, "removed": removed})
         stamp.write_text("", "utf8")
